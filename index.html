@@ -1,236 +1,426 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Mental Health Signal — Student Wellness Analytics</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css" />
-</head>S
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Mental Health AI — Explainable AI & RAG Advisor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+
 <body>
 
-<div class="noise-overlay" aria-hidden="true"></div>
-
-<header class="site-header">
-  <div class="header-inner">
-    <span class="eyebrow">Student Wellness Analytics</span>
-    <h1 class="title">Mental Health <em>Signal</em></h1>
-    <p class="subtitle">A quick read on how habits, screen time, and stress are trending — modeled from your daily rhythm, not a diagnosis.</p>
-  </div>
-</header>
-
-<main class="layout">
-
-  <!-- FORM PANEL -->
-  <section class="panel form-panel" aria-labelledby="form-heading">
-    <form id="predict-form" novalidate>
-
-      <fieldset class="group">
-        <legend><span class="legend-index">01</span> Profile</legend>
-        <div class="grid grid-3">
-          <div class="field">
-            <label for="age">Age</label>
-            <input type="number" id="age" name="age" min="10" max="100" step="1" required placeholder="e.g. 21" />
-            <span class="hint">10–100</span>
-            <span class="error-msg" data-for="age"></span>
-          </div>
-          <div class="field">
-            <label for="gender">Gender</label>
-            <select id="gender" name="gender" required>
-              <option value="" disabled selected hidden>Select</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </select>
-            <span class="error-msg" data-for="gender"></span>
-          </div>
-          <div class="field">
-            <label for="country">Country</label>
-            <input type="text" id="country" name="country" list="country-list" required placeholder="e.g. India" autocomplete="off" />
-            <datalist id="country-list">
-              <option value="India"></option>
-              <option value="USA"></option>
-              <option value="Canada"></option>
-              <option value="Australia"></option>
-              <option value="UK"></option>
-              <option value="Germany"></option>
-              <option value="Mexico"></option>
-              <option value="Turkey"></option>
-              <option value="France"></option>
-            </datalist>
-            <span class="hint">Not listed? Type it anyway.</span>
-            <span class="error-msg" data-for="country"></span>
-          </div>
+  <!-- Top Navigation & Header -->
+  <header class="top-navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
         </div>
-      </fieldset>
-
-      <fieldset class="group">
-        <legend><span class="legend-index">02</span> Academic &amp; Digital Habits</legend>
-        <div class="grid grid-2">
-          <div class="field">
-            <label for="academic_level">Academic level</label>
-            <select id="academic_level" name="academic_level" required>
-              <option value="" disabled selected hidden>Select</option>
-              <option value="High School">High School</option>
-              <option value="Undergraduate">Undergraduate</option>
-              <option value="Graduate">Graduate</option>
-            </select>
-            <span class="error-msg" data-for="academic_level"></span>
+        <div class="brand-text">
+          <div class="brand-title">
+            <span>Mental Health</span> <span class="gradient-text">AI Signal</span>
+            <span class="version-badge">v2.0 XAI</span>
           </div>
-          <div class="field">
-            <label for="most_used_platform">Most-used platform</label>
-            <select id="most_used_platform" name="most_used_platform" required>
-              <option value="" disabled selected hidden>Select</option>
-              <option value="Facebook">Facebook</option>
-              <option value="Instagram">Instagram</option>
-              <option value="Snapchat">Snapchat</option>
-              <option value="Twitter">Twitter</option>
-              <option value="YouTube">YouTube</option>
-              <option value="TikTok">TikTok</option>
-              <option value="LinkedIn">LinkedIn</option>
-              <option value="LINE">LINE</option>
-              <option value="KakaoTalk">KakaoTalk</option>
-              <option value="VKontakte">VKontakte</option>
-              <option value="WhatsApp">WhatsApp</option>
-              <option value="WeChat">WeChat</option>
-            </select>
-            <span class="error-msg" data-for="most_used_platform"></span>
-          </div>
-          <div class="field">
-            <label for="purpose_of_use">Primary purpose</label>
-            <select id="purpose_of_use" name="purpose_of_use" required>
-              <option value="" disabled selected hidden>Select</option>
-              <option value="Networking">Networking</option>
-              <option value="Education">Education</option>
-              <option value="Entertainment">Entertainment</option>
-              <option value="News">News</option>
-            </select>
-            <span class="error-msg" data-for="purpose_of_use"></span>
-          </div>
-          <div class="field">
-            <label for="avg_daily_usage_hours">Avg. daily screen time</label>
-            <div class="unit-input">
-              <input type="number" id="avg_daily_usage_hours" name="avg_daily_usage_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
-              <span class="unit">hrs</span>
-            </div>
-            <span class="error-msg" data-for="avg_daily_usage_hours"></span>
-          </div>
-          <div class="field">
-            <label for="daily_unlocks">Daily phone unlocks</label>
-            <input type="number" id="daily_unlocks" name="daily_unlocks" min="0" step="1" required placeholder="e.g. 60" />
-            <span class="error-msg" data-for="daily_unlocks"></span>
-          </div>
+          <span class="brand-subtitle">Explainable ML (SHAP) &amp; Grounded RAG Clinical Advisor</span>
         </div>
-      </fieldset>
+      </div>
 
-      <fieldset class="group">
-        <legend><span class="legend-index">03</span> Lifestyle &amp; Stress</legend>
-        <div class="grid grid-3">
-          <div class="field">
-            <label for="study_hours">Study hours / day</label>
-            <div class="unit-input">
-              <input type="number" id="study_hours" name="study_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
-              <span class="unit">hrs</span>
-            </div>
-            <span class="error-msg" data-for="study_hours"></span>
-          </div>
-          <div class="field">
-            <label for="physical_activity_hours">Physical activity / day</label>
-            <div class="unit-input">
-              <input type="number" id="physical_activity_hours" name="physical_activity_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
-              <span class="unit">hrs</span>
-            </div>
-            <span class="error-msg" data-for="physical_activity_hours"></span>
-          </div>
-          <div class="field">
-            <label for="sleep_hours_per_night">Sleep / night</label>
-            <div class="unit-input">
-              <input type="number" id="sleep_hours_per_night" name="sleep_hours_per_night" min="0" max="24" step="0.1" required placeholder="0.0" />
-              <span class="unit">hrs</span>
-            </div>
-            <span class="error-msg" data-for="sleep_hours_per_night"></span>
-          </div>
-          <div class="field field-span">
-            <label for="stress_level">Perceived stress level</label>
-            <div class="segmented" id="stress_level_group" data-name="stress_level">
-              <button type="button" class="seg-btn" data-value="Low">Low</button>
-              <button type="button" class="seg-btn" data-value="Medium">Medium</button>
-              <button type="button" class="seg-btn" data-value="High">High</button>
-              <button type="button" class="seg-btn" data-value="Very High">Very High</button>
-            </div>
-            <input type="hidden" id="stress_level" name="stress_level" required />
-            <span class="error-msg" data-for="stress_level"></span>
-          </div>
-        </div>
-      </fieldset>
+      <div class="nav-badges">
+        <span class="system-pill pill-online"><span class="dot"></span> FastAPI Gateway</span>
+        <span class="system-pill"><span class="dot-accent"></span> 86% R² Random Forest</span>
+        <span class="system-pill"><span class="dot-accent"></span> SQLite B-Tree Indexed</span>
 
-      <div class="form-footer">
-        <button type="submit" class="submit-btn" id="submit-btn">
-          <span class="btn-label">Read my signal</span>
-          <span class="btn-spinner" aria-hidden="true"></span>
+        <!-- Theme Toggle Button -->
+        <button type="button" class="theme-toggle-btn" id="theme-toggle" aria-label="Toggle Theme" title="Switch Dark / Light Theme">
+          <span class="theme-icon sun-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+          </span>
+          <span class="theme-icon moon-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </span>
+          <span class="theme-label" id="theme-label">Light</span>
         </button>
       </div>
-    </form>
-  </section>
+    </div>
+  </header>
 
-  <!-- RESULT PANEL -->
-  <aside class="panel result-panel" aria-live="polite">
-    <div class="result-inner" id="result-inner">
+  <!-- Main Container -->
+  <main class="app-container">
 
-      <div class="state state-idle" id="state-idle">
-        <svg class="gauge gauge-idle" viewBox="0 0 240 160" aria-hidden="true">
-          <path class="gauge-track" d="M 30 140 A 100 100 0 0 1 210 140" />
-          <g class="gauge-ticks"></g>
+    <!-- Interactive Quick-Demo Presets Bar -->
+    <div class="presets-bar">
+      <div class="presets-label">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
         </svg>
-        <p class="idle-label">Your score will appear here</p>
-        <p class="idle-copy">Fill in the form and submit to generate a predicted mental health score from 0–10.</p>
+        <span>1-Click Test Presets:</span>
       </div>
-
-      <div class="state state-loading" id="state-loading" hidden>
-        <div class="pulse-ring"></div>
-        <p class="loading-label">Reading the signal…</p>
-        <p class="loading-copy">Running your habits through the model.</p>
+      <div class="preset-buttons">
+        <button type="button" class="preset-btn" id="preset-healthy">
+          <span class="preset-icon">🌱</span> Balanced Student (Low Risk)
+        </button>
+        <button type="button" class="preset-btn" id="preset-strain">
+          <span class="preset-icon">⚠️</span> Exam Burnout (High Risk)
+        </button>
+        <button type="button" class="preset-btn" id="preset-digital">
+          <span class="preset-icon">📱</span> Screen Overload (Moderate)
+        </button>
+        <button type="button" class="preset-btn btn-clear" id="btn-clear-form">
+          <span>✕</span> Reset
+        </button>
       </div>
+    </div>
 
-      <div class="state state-result" id="state-result" hidden>
-        <svg class="gauge gauge-result" viewBox="0 0 240 160" aria-hidden="true">
-          <defs>
-            <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#D9534F"/>
-              <stop offset="45%" stop-color="#E3B341"/>
-              <stop offset="100%" stop-color="#4C9A78"/>
-            </linearGradient>
-          </defs>
-          <path class="gauge-track" d="M 30 140 A 100 100 0 0 1 210 140" />
-          <path class="gauge-fill" id="gauge-fill" d="M 30 140 A 100 100 0 0 1 210 140" />
-          <g class="gauge-ticks"></g>
-          <circle class="gauge-needle-hub" cx="120" cy="140" r="5" />
-        </svg>
-        <div class="score-readout">
-          <span class="score-number" id="score-number">0.0</span>
-          <span class="score-max">/10</span>
+    <!-- 2-Column Responsive Workspace -->
+    <div class="workspace-grid">
+
+      <!-- LEFT COLUMN: Input Form -->
+      <section class="card form-card">
+        <div class="card-header">
+          <div class="header-indicator"></div>
+          <div>
+            <h2 class="section-title">Student Diagnostic Input</h2>
+            <p class="section-desc">Enter daily behavioral metrics to run real-time Random Forest inference and SHAP attribution.</p>
+          </div>
         </div>
-        <p class="score-band" id="score-band">—</p>
-        <p class="score-context" id="score-context"></p>
-        <button type="button" class="reset-btn" id="reset-btn">Run another read</button>
-      </div>
 
-      <div class="state state-error" id="state-error" hidden>
-        <div class="error-icon" aria-hidden="true">!</div>
-        <p class="error-copy" id="error-copy"></p>
-        <button type="button" class="reset-btn" id="error-retry-btn">Try again</button>
-      </div>
+        <form id="predict-form" novalidate>
+
+          <!-- Group 1: Demographics -->
+          <div class="form-section">
+            <div class="section-tag">
+              <span class="tag-number">01</span>
+              <span>Demographics &amp; Background</span>
+            </div>
+            <div class="form-grid grid-3">
+              <div class="field">
+                <label for="age">Age</label>
+                <input type="number" id="age" name="age" min="10" max="100" step="1" required placeholder="e.g. 21" />
+                <span class="error-msg" data-for="age"></span>
+              </div>
+              <div class="field">
+                <label for="gender">Gender</label>
+                <div class="select-wrapper">
+                  <select id="gender" name="gender" required>
+                    <option value="" disabled selected hidden>Select</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+                <span class="error-msg" data-for="gender"></span>
+              </div>
+              <div class="field">
+                <label for="country">Country</label>
+                <input type="text" id="country" name="country" list="country-list" required placeholder="e.g. India" autocomplete="off" />
+                <datalist id="country-list">
+                  <option value="India"></option>
+                  <option value="USA"></option>
+                  <option value="Canada"></option>
+                  <option value="Australia"></option>
+                  <option value="UK"></option>
+                  <option value="Germany"></option>
+                </datalist>
+                <span class="error-msg" data-for="country"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 2: Academic & Screen Habits -->
+          <div class="form-section">
+            <div class="section-tag">
+              <span class="tag-number">02</span>
+              <span>Digital &amp; Academic Habits</span>
+            </div>
+            <div class="form-grid grid-2">
+              <div class="field">
+                <label for="academic_level">Academic Level</label>
+                <div class="select-wrapper">
+                  <select id="academic_level" name="academic_level" required>
+                    <option value="" disabled selected hidden>Select Level</option>
+                    <option value="High School">High School</option>
+                    <option value="Undergraduate">Undergraduate</option>
+                    <option value="Graduate">Graduate</option>
+                  </select>
+                </div>
+                <span class="error-msg" data-for="academic_level"></span>
+              </div>
+              <div class="field">
+                <label for="most_used_platform">Primary Platform</label>
+                <div class="select-wrapper">
+                  <select id="most_used_platform" name="most_used_platform" required>
+                    <option value="" disabled selected hidden>Select Platform</option>
+                    <option value="YouTube">YouTube</option>
+                    <option value="Instagram">Instagram</option>
+                    <option value="Facebook">Facebook</option>
+                    <option value="Twitter">Twitter</option>
+                    <option value="Snapchat">Snapchat</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="LinkedIn">LinkedIn</option>
+                    <option value="WhatsApp">WhatsApp</option>
+                  </select>
+                </div>
+                <span class="error-msg" data-for="most_used_platform"></span>
+              </div>
+              <div class="field">
+                <label for="purpose_of_use">Primary Purpose</label>
+                <div class="select-wrapper">
+                  <select id="purpose_of_use" name="purpose_of_use" required>
+                    <option value="" disabled selected hidden>Select Purpose</option>
+                    <option value="Education">Education</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Networking">Networking</option>
+                    <option value="News">News</option>
+                  </select>
+                </div>
+                <span class="error-msg" data-for="purpose_of_use"></span>
+              </div>
+              <div class="field">
+                <label for="avg_daily_usage_hours">Daily Screen Time</label>
+                <div class="input-with-unit">
+                  <input type="number" id="avg_daily_usage_hours" name="avg_daily_usage_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
+                  <span class="unit-badge">hrs/day</span>
+                </div>
+                <span class="error-msg" data-for="avg_daily_usage_hours"></span>
+              </div>
+              <div class="field field-full">
+                <label for="daily_unlocks">Daily Smartphone Unlocks</label>
+                <div class="input-with-unit">
+                  <input type="number" id="daily_unlocks" name="daily_unlocks" min="0" step="1" required placeholder="e.g. 50" />
+                  <span class="unit-badge">unlocks</span>
+                </div>
+                <span class="error-msg" data-for="daily_unlocks"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 3: Lifestyle & Stress -->
+          <div class="form-section">
+            <div class="section-tag">
+              <span class="tag-number">03</span>
+              <span>Lifestyle, Sleep &amp; Perceived Stress</span>
+            </div>
+            <div class="form-grid grid-3">
+              <div class="field">
+                <label for="study_hours">Study Time</label>
+                <div class="input-with-unit">
+                  <input type="number" id="study_hours" name="study_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
+                  <span class="unit-badge">hrs</span>
+                </div>
+                <span class="error-msg" data-for="study_hours"></span>
+              </div>
+              <div class="field">
+                <label for="physical_activity_hours">Physical Activity</label>
+                <div class="input-with-unit">
+                  <input type="number" id="physical_activity_hours" name="physical_activity_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
+                  <span class="unit-badge">hrs</span>
+                </div>
+                <span class="error-msg" data-for="physical_activity_hours"></span>
+              </div>
+              <div class="field">
+                <label for="sleep_hours_per_night">Night Sleep</label>
+                <div class="input-with-unit">
+                  <input type="number" id="sleep_hours_per_night" name="sleep_hours_per_night" min="0" max="24" step="0.1" required placeholder="0.0" />
+                  <span class="unit-badge">hrs</span>
+                </div>
+                <span class="error-msg" data-for="sleep_hours_per_night"></span>
+              </div>
+
+              <!-- Stress Level Segmented Control -->
+              <div class="field field-full">
+                <label>Perceived Stress Level</label>
+                <div class="stress-segmented" id="stress_level_group" data-name="stress_level">
+                  <button type="button" class="stress-btn" data-value="Low">
+                    <span class="stress-dot dot-low"></span> Low
+                  </button>
+                  <button type="button" class="stress-btn" data-value="Medium">
+                    <span class="stress-dot dot-med"></span> Medium
+                  </button>
+                  <button type="button" class="stress-btn" data-value="High">
+                    <span class="stress-dot dot-high"></span> High
+                  </button>
+                  <button type="button" class="stress-btn" data-value="Very High">
+                    <span class="stress-dot dot-vhigh"></span> Very High
+                  </button>
+                </div>
+                <input type="hidden" id="stress_level" name="stress_level" required />
+                <span class="error-msg" data-for="stress_level"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Submit Footer -->
+          <div class="form-actions">
+            <button type="submit" class="submit-btn" id="submit-btn">
+              <span class="btn-text">Compute ML Signal &amp; RAG Insights</span>
+              <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+
+      <!-- RIGHT COLUMN: Results & Explainability Panel -->
+      <aside class="card result-card" id="result-aside" aria-live="polite">
+
+        <!-- STATE 1: IDLE -->
+        <div class="state-container state-idle" id="state-idle">
+          <div class="radar-scan-box">
+            <div class="radar-ring r1"></div>
+            <div class="radar-ring r2"></div>
+            <div class="radar-center-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+              </svg>
+            </div>
+          </div>
+          <h3 class="idle-headline">Awaiting Diagnostic Input</h3>
+          <p class="idle-text">Select a preset above or submit the student parameters to trigger real-time Random Forest prediction, SHAP attribution, and RAG wellness synthesis.</p>
+        </div>
+
+        <!-- STATE 2: LOADING -->
+        <div class="state-container state-loading" id="state-loading" hidden>
+          <div class="loading-orb">
+            <div class="orb-core"></div>
+            <div class="orb-ring"></div>
+          </div>
+          <h3 class="loading-headline">Processing Behavioral Signal…</h3>
+          <p class="loading-text">Executing TreeExplainer Shapley values and synthesizing grounded RAG remediation.</p>
+        </div>
+
+        <!-- STATE 3: RESULTS ACTIVE -->
+        <div class="state-container state-result" id="state-result" hidden>
+
+          <!-- Top Score Block -->
+          <div class="score-card">
+            <div class="gauge-wrapper">
+              <svg class="gauge-svg" viewBox="0 0 240 145" aria-hidden="true">
+                <defs>
+                  <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#EF4444" />
+                    <stop offset="50%" stop-color="#F59E0B" />
+                    <stop offset="100%" stop-color="#10B981" />
+                  </linearGradient>
+                </defs>
+                <path class="gauge-bg" d="M 30 130 A 90 90 0 0 1 210 130" />
+                <path class="gauge-fill" id="gauge-fill" d="M 30 130 A 90 90 0 0 1 210 130" />
+                <g class="gauge-ticks"></g>
+              </svg>
+              <div class="gauge-score-display">
+                <span class="score-value" id="score-number">0.0</span>
+                <span class="score-denominator">/ 10</span>
+              </div>
+            </div>
+
+            <div class="score-meta">
+              <div class="risk-badge" id="risk-badge">
+                <span class="badge-dot"></span>
+                <span id="score-band">Signal: Moderate</span>
+              </div>
+              <p class="score-explanation" id="score-context"></p>
+            </div>
+          </div>
+
+          <!-- Section 1: SHAP Feature Attribution -->
+          <div class="diagnostic-panel" id="shap-panel">
+            <div class="panel-header">
+              <div class="badge-xai">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+                </svg>
+                <span>Explainable AI (SHAP)</span>
+              </div>
+              <h4 class="panel-title">Feature Attribution &amp; Impact Analysis</h4>
+            </div>
+            <div class="shap-list" id="shap-items"></div>
+          </div>
+
+          <!-- Section 2: RAG Clinical Recommendations -->
+          <div class="diagnostic-panel" id="rag-panel">
+            <div class="panel-header">
+              <div class="badge-rag">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span id="advisor-badge-text">Grounded RAG Advisor</span>
+              </div>
+              <h4 class="panel-title" id="advisor-title">Personalized 3-Step Remediation</h4>
+            </div>
+
+            <div class="rag-summary-box">
+              <p id="rag-summary-text"></p>
+            </div>
+
+            <div class="action-steps" id="action-steps"></div>
+
+            <div class="grounding-footer">
+              <span class="grounding-label">Evidence-Based Guidelines:</span>
+              <div class="sources-pills" id="sources-pills"></div>
+            </div>
+          </div>
+
+          <!-- Section 3: Telemetry & Production Specs -->
+          <div class="telemetry-bar">
+            <div class="tel-item">
+              <span class="tel-label">Latency</span>
+              <span class="tel-value">~3.2 ms</span>
+            </div>
+            <div class="tel-item">
+              <span class="tel-label">DB Engine</span>
+              <span class="tel-value">SQLite B-Tree (0.76ms)</span>
+            </div>
+            <div class="tel-item">
+              <span class="tel-label">Grounding</span>
+              <span class="tel-value">Synthesized / Verified</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-secondary" id="reset-btn">
+            <span>⟲</span> Run Another Evaluation
+          </button>
+        </div>
+
+        <!-- STATE 4: ERROR -->
+        <div class="state-container state-error" id="state-error" hidden>
+          <div class="error-badge-icon">✕</div>
+          <h3 class="error-title">Inference Encountered an Error</h3>
+          <p class="error-desc" id="error-copy"></p>
+          <button type="button" class="btn-secondary" id="error-retry-btn">Try Again</button>
+        </div>
+
+      </aside>
 
     </div>
-  </aside>
+  </main>
 
-</main>
+  <footer class="app-footer">
+    <p>Student Wellness Signal Predictor • Built with FastAPI, Scikit-Learn (Random Forest 86% R²), SHAP TreeExplainer, and Gemini RAG Advisor.</p>
+  </footer>
 
-<footer class="site-footer">
-  <p>Built for informational purposes only — this is not a clinical assessment. If you're struggling, please talk to someone you trust.</p>
-</footer>
-
-<script src="script.js"></script>
+  <script src="script.js"></script>
 </body>
+
 </html>

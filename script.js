@@ -1,8 +1,14 @@
 (() => {
   "use strict";
 
-  const API_BASE = "https://mansik-santulan-score.onrender.com";
+  // API Backend Resolver (FastAPI local or Render remote)
+  const isLocal =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.protocol === "file:";
+  const API_BASE = isLocal ? "http://127.0.0.1:8000" : "https://mansik-santulan-score.onrender.com";
 
+  // Elements
   const form = document.getElementById("predict-form");
   const submitBtn = document.getElementById("submit-btn");
   const resetBtn = document.getElementById("reset-btn");
@@ -15,22 +21,58 @@
 
   const scoreNumberEl = document.getElementById("score-number");
   const scoreBandEl = document.getElementById("score-band");
+  const riskBadgeEl = document.getElementById("risk-badge");
   const scoreContextEl = document.getElementById("score-context");
   const gaugeFill = document.getElementById("gauge-fill");
-  const errorLabelEl = document.getElementById("error-label");
   const errorCopyEl = document.getElementById("error-copy");
 
-  const GAUGE_ARC_LENGTH = 314; // approx pi * r(100)
+  const shapItemsEl = document.getElementById("shap-items");
+  const advisorTitleEl = document.getElementById("advisor-title");
+  const ragSummaryTextEl = document.getElementById("rag-summary-text");
+  const actionStepsEl = document.getElementById("action-steps");
+  const sourcesPillsEl = document.getElementById("sources-pills");
+
+  const GAUGE_ARC_LENGTH = 283; // approx pi * r(90)
 
   // ---------------------------------------------------------
-  // Draw tick marks on both gauges (0..10, every 2 units)
+  // Dark / Light Theme Controller
+  // ---------------------------------------------------------
+  const themeToggleBtn = document.getElementById("theme-toggle");
+  const themeLabelEl = document.getElementById("theme-label");
+
+  function getStoredTheme() {
+    const stored = localStorage.getItem("app_theme");
+    if (stored) return stored;
+    return "dark"; // Default to Dark mode
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("app_theme", theme);
+    if (themeLabelEl) {
+      themeLabelEl.textContent = theme === "dark" ? "Light" : "Dark";
+    }
+  }
+
+  // Initialize theme
+  const initialTheme = getStoredTheme();
+  applyTheme(initialTheme);
+
+  themeToggleBtn?.addEventListener("click", () => {
+    const currentTheme = document.documentElement.getAttribute("data-theme") || "dark";
+    const newTheme = currentTheme === "dark" ? "light" : "dark";
+    applyTheme(newTheme);
+  });
+
+  // ---------------------------------------------------------
+  // Draw tick marks on gauge (0..10, every 2 units)
   // ---------------------------------------------------------
   function drawTicks() {
     document.querySelectorAll(".gauge-ticks").forEach((g) => {
       g.innerHTML = "";
-      const cx = 120, cy = 140, rOuter = 100, rInner = 90;
+      const cx = 120, cy = 130, rOuter = 90, rInner = 80;
       for (let i = 0; i <= 10; i += 2) {
-        const angle = Math.PI - (i / 10) * Math.PI; // 180deg -> 0deg
+        const angle = Math.PI - (i / 10) * Math.PI;
         const x1 = cx + rOuter * Math.cos(angle);
         const y1 = cy - rOuter * Math.sin(angle);
         const x2 = cx + rInner * Math.cos(angle);
@@ -47,16 +89,22 @@
   drawTicks();
 
   // ---------------------------------------------------------
-  // Segmented control (stress_level) wiring
+  // Stress level segmented control
   // ---------------------------------------------------------
-  const segGroup = document.getElementById("stress_level_group");
+  const stressGroup = document.getElementById("stress_level_group");
   const stressHiddenInput = document.getElementById("stress_level");
-  segGroup.querySelectorAll(".seg-btn").forEach((btn) => {
+
+  function setStressValue(val) {
+    stressHiddenInput.value = val;
+    stressGroup.querySelectorAll(".stress-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.value === val);
+    });
+    clearFieldError(stressHiddenInput);
+  }
+
+  stressGroup.querySelectorAll(".stress-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      segGroup.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      stressHiddenInput.value = btn.dataset.value;
-      clearFieldError(stressHiddenInput);
+      setStressValue(btn.dataset.value);
     });
   });
 
@@ -89,15 +137,83 @@
   }
 
   // ---------------------------------------------------------
-  // Client-side validation mirroring the StudentData model
+  // 1-Click Interactive Test Presets
+  // ---------------------------------------------------------
+  const presets = {
+    healthy: {
+      age: 21,
+      gender: "Male",
+      country: "India",
+      academic_level: "Undergraduate",
+      most_used_platform: "YouTube",
+      purpose_of_use: "Education",
+      avg_daily_usage_hours: 2.5,
+      daily_unlocks: 35,
+      study_hours: 5.5,
+      physical_activity_hours: 1.5,
+      sleep_hours_per_night: 8.0,
+      stress_level: "Low",
+    },
+    strain: {
+      age: 22,
+      gender: "Female",
+      country: "India",
+      academic_level: "Graduate",
+      most_used_platform: "Instagram",
+      purpose_of_use: "Entertainment",
+      avg_daily_usage_hours: 7.5,
+      daily_unlocks: 95,
+      study_hours: 7.5,
+      physical_activity_hours: 0.2,
+      sleep_hours_per_night: 4.5,
+      stress_level: "Very High",
+    },
+    digital: {
+      age: 20,
+      gender: "Male",
+      country: "USA",
+      academic_level: "Undergraduate",
+      most_used_platform: "TikTok",
+      purpose_of_use: "Entertainment",
+      avg_daily_usage_hours: 9.0,
+      daily_unlocks: 120,
+      study_hours: 2.5,
+      physical_activity_hours: 0.5,
+      sleep_hours_per_night: 5.5,
+      stress_level: "High",
+    },
+  };
+
+  function applyPreset(data) {
+    clearAllErrors();
+    Object.keys(data).forEach((key) => {
+      if (key === "stress_level") {
+        setStressValue(data[key]);
+      } else {
+        const input = document.getElementById(key);
+        if (input) input.value = data[key];
+      }
+    });
+  }
+
+  document.getElementById("preset-healthy")?.addEventListener("click", () => applyPreset(presets.healthy));
+  document.getElementById("preset-strain")?.addEventListener("click", () => applyPreset(presets.strain));
+  document.getElementById("preset-digital")?.addEventListener("click", () => applyPreset(presets.digital));
+  document.getElementById("btn-clear-form")?.addEventListener("click", () => {
+    form.reset();
+    setStressValue("");
+    clearAllErrors();
+  });
+
+  // ---------------------------------------------------------
+  // Validation
   // ---------------------------------------------------------
   function validate(payload) {
     const errors = [];
-
     const numericChecks = [
       ["age", 10, 100],
       ["avg_daily_usage_hours", 0, 24],
-      ["daily_unlocks", 0, Infinity],
+      ["daily_unlocks", 0, 500],
       ["study_hours", 0, 24],
       ["physical_activity_hours", 0, 24],
       ["sleep_hours_per_night", 0, 24],
@@ -107,29 +223,26 @@
       const input = document.getElementById(key);
       const val = payload[key];
       if (val === "" || val === null || Number.isNaN(val)) {
-        errors.push([input, "This field is required."]);
+        errors.push([input, "Required."]);
       } else if (val < min || val > max) {
-        errors.push([input, `Must be between ${min} and ${max === Infinity ? "0+" : max}.`]);
+        errors.push([input, `${min}–${max}`]);
       }
     });
 
     ["gender", "country", "academic_level", "most_used_platform", "purpose_of_use"].forEach((key) => {
       const input = document.getElementById(key);
       if (!payload[key] || String(payload[key]).trim() === "") {
-        errors.push([input, "This field is required."]);
+        errors.push([input, "Select an option."]);
       }
     });
 
     if (!payload.stress_level) {
-      errors.push([stressHiddenInput, "Pick a stress level."]);
+      errors.push([stressHiddenInput, "Select stress level."]);
     }
 
     return errors;
   }
 
-  // ---------------------------------------------------------
-  // Gather form data into the exact StudentData shape
-  // ---------------------------------------------------------
   function collectPayload() {
     const fd = new FormData(form);
     return {
@@ -148,12 +261,16 @@
     };
   }
 
-  // ---------------------------------------------------------
-  // UI state switching
-  // ---------------------------------------------------------
   function showState(name) {
-    [stateIdle, stateLoading, stateResult, stateError].forEach((el) => (el.hidden = true));
-    ({ idle: stateIdle, loading: stateLoading, result: stateResult, error: stateError }[name]).hidden = false;
+    [stateIdle, stateLoading, stateResult, stateError].forEach((el) => {
+      if (el) el.hidden = true;
+    });
+    const map = { idle: stateIdle, loading: stateLoading, result: stateResult, error: stateError };
+    if (map[name]) {
+      map[name].hidden = false;
+    }
+    const aside = document.getElementById("result-aside");
+    if (aside) aside.scrollTop = 0;
   }
 
   function setSubmitting(isSubmitting) {
@@ -161,72 +278,114 @@
     submitBtn.classList.toggle("loading", isSubmitting);
   }
 
-  function bandFor(score) {
-    if (score < 4) {
+  function bandFor(score, riskLevel) {
+    if (score < 4.5) {
       return {
-        label: "Signal: strained",
-        context: "Your responses suggest elevated strain right now. Small shifts in sleep or screen time can go a long way.",
+        label: `Signal: Strained (${riskLevel})`,
+        context: "Critical behavioral strain detected. Irregular sleep windows and excessive digital screen unlocks are heavily impacting wellness balance.",
+        riskClass: "badge-risk-high",
       };
     }
-    if (score < 7) {
+    if (score < 7.0) {
       return {
-        label: "Signal: balanced",
-        context: "Your rhythm looks fairly steady, with some room to recover and reset.",
+        label: `Signal: Moderate (${riskLevel})`,
+        context: "Daily rhythm is stable with moderate digital friction. Targeted adjustments to rest cycles can elevate recovery to peak resilience.",
+        riskClass: "badge-risk-moderate",
       };
     }
     return {
-      label: "Signal: strong",
-      context: "Your habits point to a well-supported, resilient baseline. Keep it up.",
+      label: `Signal: Thriving (${riskLevel})`,
+      context: "Habits reflect high resilience and healthy baseline recovery. Structured study and physical activity boundaries are well maintained.",
+      riskClass: "badge-risk-low",
     };
   }
 
-  function renderResult(score) {
+  function renderResult(data) {
+    const score = data.predicted_mental_health_score;
     const clamped = Math.max(0, Math.min(10, score));
-    const { label, context } = bandFor(clamped);
+    const bandInfo = bandFor(clamped, data.risk_level || "Moderate");
 
     scoreNumberEl.textContent = score.toFixed(2);
-    scoreBandEl.textContent = label;
-    scoreContextEl.textContent = context;
+    scoreBandEl.textContent = bandInfo.label;
+    scoreContextEl.textContent = bandInfo.context;
 
-    // reset then animate the arc fill on next frame
+    // Update risk badge classes
+    riskBadgeEl.className = `risk-badge ${bandInfo.riskClass}`;
+
+    // Animate Gauge Arc
     gaugeFill.style.transition = "none";
     gaugeFill.style.strokeDashoffset = String(GAUGE_ARC_LENGTH);
     requestAnimationFrame(() => {
-      gaugeFill.style.transition = "";
+      gaugeFill.style.transition = "stroke-dashoffset 0.9s cubic-bezier(0.16, 1, 0.3, 1)";
       const offset = GAUGE_ARC_LENGTH * (1 - clamped / 10);
       gaugeFill.style.strokeDashoffset = String(offset);
     });
+
+    // 1. Render SHAP Explainable AI diagnostics
+    shapItemsEl.innerHTML = "";
+    if (Array.isArray(data.feature_contributions)) {
+      data.feature_contributions.forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "shap-item-box";
+        const isNeg = item.direction === "negative";
+        const points = item.impact_points || 0;
+        const barPct = Math.min(100, Math.max(18, Math.round(Math.abs(points) * 55)));
+        const tagClass = isNeg ? "negative" : "positive";
+
+        div.innerHTML = `
+          <div class="shap-top-row">
+            <span class="shap-feature-title">${item.feature || "Factor"}</span>
+            <span class="shap-tag ${tagClass}">${points > 0 ? "+" : ""}${points.toFixed(2)} pts</span>
+          </div>
+          <div class="shap-progress-track">
+            <div class="shap-progress-bar ${tagClass}" style="width: ${barPct}%"></div>
+          </div>
+          <p class="shap-desc">${item.insight}</p>
+        `;
+        shapItemsEl.appendChild(div);
+      });
+    }
+
+    // 2. Render RAG Personalized Wellness Plan
+    const plan = data.wellness_action_plan;
+    if (plan) {
+      advisorTitleEl.textContent = `Action Plan (${plan.advisor_type || "RAG Advisor"})`;
+      ragSummaryTextEl.textContent = plan.clinical_summary || "";
+
+      actionStepsEl.innerHTML = "";
+      if (Array.isArray(plan.action_items)) {
+        plan.action_items.forEach((act) => {
+          const s = document.createElement("div");
+          s.className = "step-box";
+          s.innerHTML = `
+            <div class="step-box-title">Step ${act.step_number}: ${act.title}</div>
+            <div class="step-box-body">${act.recommendation}</div>
+          `;
+          actionStepsEl.appendChild(s);
+        });
+      }
+
+      sourcesPillsEl.innerHTML = "";
+      if (Array.isArray(plan.grounded_guidelines)) {
+        plan.grounded_guidelines.forEach((src) => {
+          const pill = document.createElement("span");
+          pill.className = "source-pill";
+          pill.textContent = src;
+          sourcesPillsEl.appendChild(pill);
+        });
+      }
+    }
 
     showState("result");
   }
 
   function renderError(label, copy) {
-    errorLabelEl.textContent = label;
-    errorCopyEl.textContent = copy;
+    errorCopyEl.textContent = `${label}: ${copy}`;
     showState("error");
   }
 
   // ---------------------------------------------------------
-  // Parse FastAPI / Pydantic 422 error responses into
-  // field-level messages where possible
-  // ---------------------------------------------------------
-  function applyServerValidationErrors(detail) {
-    if (!Array.isArray(detail)) return false;
-    let matched = false;
-    detail.forEach((err) => {
-      const field = Array.isArray(err.loc) ? err.loc[err.loc.length - 1] : null;
-      const input = field ? document.getElementById(field) : null;
-      const target = field === "stress_level" ? stressHiddenInput : input;
-      if (target) {
-        setFieldError(target, err.msg || "Invalid value.");
-        matched = true;
-      }
-    });
-    return matched;
-  }
-
-  // ---------------------------------------------------------
-  // Submit handler
+  // Form Submit Handler
   // ---------------------------------------------------------
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -251,20 +410,8 @@
         body: JSON.stringify(payload),
       });
 
-      if (res.status === 422) {
-        const body = await res.json().catch(() => null);
-        const matched = body && applyServerValidationErrors(body.detail);
-        renderError(
-          "Check your inputs",
-          matched
-            ? "The API rejected a few fields — details are marked on the form."
-            : "The API rejected this submission. Please review your inputs and try again."
-        );
-        return;
-      }
-
       if (!res.ok) {
-        let detailMsg = `The API responded with status ${res.status}.`;
+        let detailMsg = `Server returned HTTP ${res.status}.`;
         const body = await res.json().catch(() => null);
         if (body && typeof body.detail === "string") detailMsg = body.detail;
         renderError("Prediction failed", detailMsg);
@@ -272,33 +419,22 @@
       }
 
       const data = await res.json();
-      if (typeof data.predicted_mental_health_score !== "number") {
-        renderError("Unexpected response", "The API responded, but the score was missing or malformed.");
-        return;
-      }
-
-      renderResult(data.predicted_mental_health_score);
+      renderResult(data);
     } catch (err) {
       renderError(
-        "Can't reach the server",
-        `Couldn't connect to ${API_BASE}. Make sure the backend is running (uvicorn main:app --port 2200 --reload) and reachable from this page.`
+        "Connection Error",
+        `Could not connect to FastAPI at ${API_BASE}. Ensure server is running.`
       );
     } finally {
       setSubmitting(false);
     }
   });
 
-  // live-clear errors as the user edits
   form.querySelectorAll("input, select").forEach((el) => {
     el.addEventListener("input", () => clearFieldError(el));
     el.addEventListener("change", () => clearFieldError(el));
   });
 
-  resetBtn.addEventListener("click", () => {
-    showState("idle");
-  });
-
-  errorRetryBtn.addEventListener("click", () => {
-    showState("idle");
-  });
+  resetBtn?.addEventListener("click", () => showState("idle"));
+  errorRetryBtn?.addEventListener("click", () => showState("idle"));
 })();

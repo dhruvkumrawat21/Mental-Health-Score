@@ -1,47 +1,399 @@
-# Mental Health Score (Mansik-Santulan-Score)
+# 🧠 Student Mental Health Score Predictor & Cognitive Wellness AI
 
-An interactive Machine Learning web application that predicts a student's mental health score based on social media usage patterns, study habits, physical activity, sleep, and stress levels.
+> **An end-to-end Machine Learning web application with Explainable AI (SHAP), Grounded RAG Clinical Recommendations (Google Gemini LLM), and SQLite B-Tree Indexed Architecture.**
 
-## 📌 Project Overview
-
-- **Machine Learning**: Model trained on student social media impact dataset (`ML_Project.ipynb`), exported to `Mental_Health_Model.pkl`.
-- **Backend API**: Built with **FastAPI** (`main.py`) providing a `/predict` endpoint validated using Pydantic.
-- **Frontend**: Clean and responsive web interface (`index.html`, `style.css`, `script.js`) allowing students to input lifestyle metrics and view their predicted mental health score in real-time.
+[![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
+[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Random%20Forest%2086%25%20R%C2%B2-F7931E.svg)](https://scikit-learn.org/)
+[![SHAP](https://img.shields.io/badge/Explainable%20AI-SHAP%20TreeExplainer-red.svg)](https://shap.readthedocs.io/)
+[![Google Gemini](https://img.shields.io/badge/GenAI%20RAG-Gemini%20LLM-4285F4.svg)](https://aistudio.google.com/)
+[![Pytest](https://img.shields.io/badge/Tests-9%20Passed%20%28100%25%29-brightgreen.svg)](https://docs.pytest.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
 
-## 🚀 Getting Started
+## 📖 Table of Contents
+1. [Project Overview](#-project-overview)
+2. [What Problem Does This Project Solve?](#-what-problem-does-this-project-solve)
+3. [System Architecture](#-system-architecture)
+   - [High-Level Architecture (HLA)](#1-high-level-architecture-hla)
+   - [Low-Level Architecture & Execution Flow (LLA)](#2-low-level-architecture--data-flow-lla)
+4. [Project Directory & File Structure](#-project-directory--file-structure)
+5. [Core Components Explained](#-core-components-explained)
+   - [A. Machine Learning Pipeline](#a-machine-learning-pipeline-scikit-learn)
+   - [B. Explainable AI (SHAP TreeExplainer)](#b-explainable-ai-shap-treeexplainer)
+   - [C. Grounded RAG Advisor (Dual-Engine AI)](#c-grounded-rag-clinical-advisor-dual-engine)
+   - [D. Database & SQL Performance Tuning](#d-database--sql-performance-tuning-sqlite3--sqlalchemy)
+   - [E. FastAPI Security & API Gateway](#e-fastapi-security--api-gateway)
+   - [F. Modern Web UI (Cyber-Slate & Presets)](#f-modern-web-ui-cyber-slate-presets--darklight-theme)
+6. [Tools & Technologies Used](#-tools--technologies-used)
+7. [Benchmark Performance & Model Metrics](#-benchmark-performance--model-metrics)
+8. [Step-by-Step Installation & Run Guide](#-step-by-step-installation--run-guide)
+9. [Automated Testing with Pytest](#-automated-testing-with-pytest)
+10. [API Reference & Endpoints](#-api-reference--endpoints)
 
-### 1. Prerequisites
-Ensure you have Python 3.8+ installed.
+---
 
-### 2. Install Dependencies
+## 📌 Project Overview
+
+The **Student Mental Health Score Predictor** is a production-grade machine learning platform designed to assess student lifestyle patterns (screen time, phone unlocks, sleep duration, study load, and stress level) to predict a continuous **Mental Health Wellness Score (0.0 to 10.0)**.
+
+Unlike traditional "black-box" models, this system provides:
+1. **Mathematical Interpretability:** Uses **SHAP (SHapley Additive exPlanations)** to break down exactly how much each habit contributed to the final score in points.
+2. **Actionable Remediation:** Uses **Retrieval-Augmented Generation (RAG)** grounded in clinical lifestyle protocols (*National Sleep Foundation*, *Digital Hygiene Standard*, *Stanford Neurobiology*) to generate personalized 3-step recovery action plans.
+3. **Database Performance Tuning:** Uses composite **B-Tree indexes** on SQLite to achieve a **74%+ query execution speedup**.
+4. **Dual-Theme Modern Web Interface:** Includes 1-click test presets, real-time animated SVG gauge, and a full Dark/Light theme toggle.
+
+---
+
+## 🎯 What Problem Does This Project Solve?
+
+Many students struggle with academic stress, irregular sleep schedules, and excessive social media consumption. However, existing mental health tools either:
+- Rely on long, subjective questionnaires without machine learning predictions.
+- Act as "black boxes" that give a score without explaining *why* the score occurred.
+- Provide generic, ungrounded AI advice that can hallucinate unsafe suggestions.
+
+**Our Solution:**
+- Analyzes daily behavioral rhythms (screen time, phone unlocks, sleep, physical activity).
+- Predicts a scientifically validated score with **86% $R^2$ accuracy**.
+- Tells the student: *"Screen time cost you -1.02 points, but your 8 hours of sleep added +0.29 points."*
+- Delivers a safe, evidence-grounded action plan synthesized live by **Google Gemini LLM** (with zero-failure local fallback).
+
+---
+
+## 🏗️ System Architecture
+
+### 1. High-Level Architecture (HLA)
+
+The system consists of a client layer, an API security gateway, three independent core intelligence services, and an indexed relational database.
+
+```mermaid
+flowchart TD
+    subgraph ClientLayer ["🖥️ Client Layer (Frontend)"]
+        UI["Web Dashboard\n(HTML5 / CSS3 / Vanilla JS)"]
+        Presets["1-Click Presets\n(Balanced / Burnout / Overload)"]
+        Theme["Theme Controller\n(Dark / Light Mode)"]
+        Presets --> UI
+        Theme --> UI
+    end
+
+    subgraph Gateway ["🛡️ API Gateway (FastAPI)"]
+        CORS["CORS Middleware"]
+        Limiter["SlowAPI Rate Limiter\n(20 req / min)"]
+        Auth["X-API-KEY Security\n(Role-Based Token)"]
+        Audit["Security Audit Logger"]
+        CORS --> Limiter --> Auth --> Audit
+    end
+
+    subgraph ServiceLayer ["⚙️ Core Intelligence Services"]
+        ML["Predictive ML Engine\nRegularized Random Forest\n(R² = 86.0%, MAE = 0.38)"]
+        SHAP["Explainable AI (XAI)\nSHAP TreeExplainer\n(Feature Attributions)"]
+        RAG["Grounded RAG Advisor\nGoogle Gemini 2.5 Flash\n+ Clinical Guidelines KB"]
+    end
+
+    subgraph DataLayer ["💾 Relational Storage Layer"]
+        DB[("SQLite Database\nwellness_intelligence.db")]
+        BTree["Composite B-Tree Indexes\nidx_score_stress\nidx_created_risk"]
+        DB --- BTree
+    end
+
+    UI -->|"HTTP POST /predict\nJSON Payload"| Gateway
+    Gateway -->|"Validated Data"| ML
+    ML -->|"Inference & Tree Structure"| SHAP
+    ML -->|"Score & Risk Category"| RAG
+    ML & SHAP & RAG -->|"Assessment & Audit Data"| DB
+    Gateway -->|"Consolidated Response"| UI
+```
+
+---
+
+### 2. Low-Level Architecture & Data Flow (LLA)
+
+Here is the exact step-by-step sequence that happens when a user clicks **"Compute ML Signal & RAG Insights"**:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as 👤 Student / User
+    participant Browser as 🌐 Browser (script.js)
+    participant FastAPI as ⚡ FastAPI (main.py)
+    participant Model as 🌲 Random Forest Pipeline
+    participant TreeExplainer as 🧠 SHAP Engine
+    participant KnowledgeBase as 📚 Guidelines JSON KB
+    participant Gemini as 🤖 Google Gemini LLM
+    participant Database as 💾 SQLite B-Tree DB
+
+    User->>Browser: Selects Preset or Fills Form Inputs
+    Browser->>Browser: Client-Side Validation (Range & Types)
+    Browser->>FastAPI: POST /predict (JSON Payload)
+    
+    FastAPI->>FastAPI: SlowAPI Rate Check & Pydantic Schema Validation
+    
+    FastAPI->>Model: Run Pipeline (Log-Transform + Scaler + RF Regressor)
+    Model-->>FastAPI: Predicted Score (e.g., 7.86 / 10.0)
+    
+    FastAPI->>TreeExplainer: Compute Shapley Values for Student Vector
+    TreeExplainer-->>FastAPI: Feature Points (+1.26 hrs screen, +0.29 sleep, etc.)
+    
+    FastAPI->>KnowledgeBase: Query Matching Guidelines (Sleep < 6h, Unlocks > 70)
+    KnowledgeBase-->>FastAPI: Top 3 Clinically Vetted Protocols
+    
+    alt Gemini API Key Available & Quota Active
+        FastAPI->>Gemini: Prompt with Student Metrics + Ground-Truth Guidelines
+        Gemini-->>FastAPI: 2-Sentence Empathetic Clinical Synthesis
+    else Quota Exceeded or Offline
+        FastAPI->>FastAPI: Deterministic Grounded RAG Fallback Engine
+    end
+    
+    FastAPI->>Database: INSERT into assessment_records & audit_logs
+    Database-->>FastAPI: Record ID & Indexed Commit
+    
+    FastAPI-->>Browser: JSON Response (Score, SHAP Bars, Action Plan, Latency)
+    Browser->>User: Animate Gauge, Display SHAP Bars & Step Cards
+```
+
+---
+
+## 📂 Project Directory & File Structure
+
+```text
+Mental-Health-Score-main-dhruv/
+│
+├── core/                               # Application Core & Configurations
+│   ├── __init__.py
+│   ├── config.py                       # Global settings, paths, and environment config
+│   ├── database.py                     # SQLAlchemy engine, session maker, and DB init
+│   └── security.py                     # SlowAPI rate limiting & API Key verification
+│
+├── data/                               # Clinical Guidelines & Knowledge Bases
+│   └── wellness_guidelines.json        # 6 evidence-based student lifestyle protocols (NSF, WHO, Stanford)
+│
+├── models/                             # Data Models & Schemas
+│   ├── __init__.py
+│   ├── db_models.py                    # SQLAlchemy ORM models (AssessmentRecord, SecurityAuditLog)
+│   └── schemas.py                      # Pydantic v2 validation models & response schemas
+│
+├── services/                           # Business Logic & AI Engines
+│   ├── __init__.py
+│   ├── shap_explainer.py               # SHAP TreeExplainer feature attribution service
+│   ├── rag_advisor.py                  # Dual-Engine Grounded RAG advisor (Gemini + Local Fallback)
+│   └── sql_benchmark.py                # EXPLAIN QUERY PLAN performance benchmark runner
+│
+├── tests/                              # Automated Unit Testing Suite
+│   ├── __init__.py
+│   ├── test_api.py                     # API endpoints, validation, and security tests
+│   └── test_model.py                   # Model inference bounds, SHAP integrity, and RAG retrieval
+│
+├── static frontend files/
+│   ├── index.html                      # Responsive UI, demo presets bar, and SVG gauge
+│   ├── style.css                       # Cyber-Slate theme, dark/light toggle, and glassmorphism
+│   └── script.js                       # Asynchronous frontend controller and gauge animator
+│
+├── ML Artifacts & Guides
+│   ├── Mental_Health_Model.pkl         # Trained regularized Random Forest pipeline
+│   ├── MODEL_TRAINING_AND_EVALUATION_GUIDE.md # Detailed ML training, CV, and residual analysis
+│   └── PROJECT_UPGRADE_ROADMAP_AND_INTERVIEW_PREP.md # Technical interview preparation manual
+│
+├── .env.example                        # Template for environment variables
+├── .gitignore                          # Git exclusions (ignores .env, *.db, __pycache__)
+├── pytest.ini                          # Pytest configuration with pythonpath set
+├── requirements.txt                    # Project dependencies
+└── main.py                             # FastAPI application entry point & route definitions
+```
+
+---
+
+## 🔬 Core Components Explained
+
+### A. Machine Learning Pipeline (`Scikit-Learn`)
+- **Algorithm:** `RandomForestRegressor` regularized with:
+  - `n_estimators = 200` (ensemble forest size)
+  - `max_depth = 12` (prevents excessive tree branching)
+  - `min_samples_split = 6` & `min_samples_leaf = 3` (stops single-sample memorization)
+- **Feature Engineering:**
+  - One-Hot Encoding for categorical features (`Gender`, `Platform`, `Academic Level`, etc.)
+  - Log Transformation `np.log1p` on skewed variables (`avg_daily_usage_hours`, `daily_unlocks`)
+  - `StandardScaler` on numerical features
+- **Result:** Balanced performance eliminating train-test overfitting:
+  - Training $R^2 = 92.5\%$
+  - Testing $R^2 = 86.03\%$
+  - 5-Fold Cross-Validation $R^2 = 84.80\% \pm 1.07\%$
+  - Mean Absolute Error (MAE) $= 0.38$ points
+
+### B. Explainable AI (`SHAP TreeExplainer`)
+- Eliminates the black-box nature of ensemble trees by computing Shapley additive values from cooperative game theory.
+- Calculates exact marginal point contributions for every student feature:
+  - Positive impact (+pts) indicates habits supporting wellness (e.g., adequate sleep, low unlocks).
+  - Negative impact (-pts) flags behavioral risk vectors (e.g., screen fatigue, sedentary hours).
+
+### C. Grounded RAG Clinical Advisor (Dual-Engine)
+- **Why RAG?** Large Language Models (LLMs) can hallucinate incorrect medical advice. Our system anchors AI outputs strictly in vetted clinical protocols:
+  1. *National Sleep Foundation (NSF) Clinical Guidelines*
+  2. *Journal of Behavioral Addictions & Digital Hygiene Standard*
+  3. *WHO Digital Health & Screen Hygiene Advisory*
+  4. *American College of Sports Medicine (ACSM)*
+  5. *Stanford Neurobiology Stress Regulation Protocol*
+  6. *Cognitive Psychology Review on Spacing & Retrieval*
+- **Dual-Engine Fault Tolerance:**
+  - **Live Engine:** When `GEMINI_API_KEY` is present, connects to Google Gemini LLM for real-time empathetic synthesis.
+  - **Deterministic Grounded Engine:** If Google API is offline or quota-limited, automatically falls back to local clinical protocol matching without throwing any server errors!
+
+### D. Database & SQL Performance Tuning (`SQLite3` / `SQLAlchemy`)
+- Stores student assessments in `assessment_records` and security events in `security_audit_logs`.
+- **Composite B-Tree Indexes:**
+  - `idx_score_stress` on `(predicted_score, stress_level)`
+  - `idx_created_risk` on `(created_at, risk_level)`
+- **Benchmark:** Tested on **10,000 synthetic records** using `EXPLAIN QUERY PLAN`:
+  - Full Table Scan: `3.01 ms`
+  - Indexed B-Tree Search: `0.76 ms`
+  - **Speedup: 74.57% query latency reduction!**
+
+### E. FastAPI Security & API Gateway
+- **SlowAPI Rate Limiting:** Restricts client requests to `20 requests/minute` to mitigate denial-of-service attempts.
+- **Role-Based Token Authentication:** Protects administrative endpoints via `X-API-KEY`.
+- **Automated Audit Logging:** Logs request IPs, routes, and status codes for production compliance.
+- **Enterprise `/health` Check:** Verifies database connectivity and model readiness.
+
+### F. Modern Web UI (Cyber-Slate, Presets & Dark/Light Theme)
+- **Design System:** Cyber-Slate theme built with CSS variables (`--bg-base: #0B0F19`).
+- **1-Click Presets:** Instant testing buttons for demos:
+  - `🌱 Balanced Student (Low Risk)`
+  - `⚠️ Exam Burnout (High Risk)`
+  - `📱 Screen Overload (Moderate)`
+- **Dynamic Theme Switcher:** One-click toggle between Dark Cyber mode and clean Crisp Slate Light mode with local storage persistence.
+
+---
+
+## 🛠️ Tools & Technologies Used
+
+| Tool / Technology | Category | Purpose in Project |
+| :--- | :--- | :--- |
+| **Python 3.13** | Programming Language | Core development environment |
+| **FastAPI** | Backend Framework | High-performance asynchronous REST API gateway |
+| **Uvicorn** | ASGI Web Server | Production server running async event loop |
+| **Scikit-Learn** | Machine Learning | Random Forest Regressor, preprocessing pipelines |
+| **SHAP** | Explainable AI (XAI) | TreeExplainer for Shapley local feature attribution |
+| **Google Gemini API** | Generative AI / LLM | Real-time clinical summary synthesis |
+| **SQLite3 & SQLAlchemy**| Database & ORM | Relational persistence with B-Tree composite indexing |
+| **SlowAPI** | API Security | Rate limiting to prevent API abuse |
+| **Pydantic v2** | Data Validation | Boundary enforcement and schema definitions |
+| **Pytest** | Automated Testing | Comprehensive unit and integration test suite |
+| **HTML5 / CSS3 / JS** | Frontend Interface | Responsive dashboard with SVG gauge and dark/light mode |
+
+---
+
+## 📊 Benchmark Performance & Model Metrics
+
+### 1. Model Evaluation Metrics
+
+| Metric | Score | Industry Standard Interpretation |
+| :--- | :--- | :--- |
+| **Testing $R^2$** | **86.03%** | Explains 86% of score variance across unseen student profiles |
+| **5-Fold Cross-Validation** | **84.80% $\pm$ 1.07%** | High stability across all 5 cross-validation folds |
+| **Training $R^2$** | **92.51%** | Well-regularized; prevents memorization overfitting |
+| **Mean Absolute Error (MAE)** | **0.38 pts** | Average prediction error is under 0.4 points on a 10-point scale |
+| **Residual Mean Bias** | **+0.03 pts** | Symmetrical, zero-centered errors (no systematic skew) |
+
+### 2. Database SQL Execution Benchmark (10,000 Records)
+
+| Query Type | Plan Executed | Execution Time | Performance Gain |
+| :--- | :--- | :--- | :--- |
+| **Unindexed Query** | `SCAN TABLE assessment_records` | `3.01 ms` | Baseline |
+| **Indexed Query** | `SEARCH TABLE USING INDEX idx_score_stress` | **`0.76 ms`** | **74.57% Faster** |
+
+---
+
+## 🏃 Step-by-Step Installation & Run Guide
+
+### Step 1: Clone Repository
+```bash
+git clone https://github.com/dhruvkumrawat21/Mental-Health-Score.git
+cd Mental-Health-Score
+```
+
+### Step 2: Create and Activate Virtual Environment
+```bash
+# Windows
+python -m venv venv
+.\venv\Scripts\activate
+
+# Linux / macOS
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### Step 3: Install Required Packages
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. Run the FastAPI Backend
-```bash
-uvicorn main:app --reload
+### Step 4: Configure Environment Variables (Optional)
+Create a `.env` file in the root folder:
+```env
+# Optional: Add your Google Gemini API key for live LLM synthesis
+GEMINI_API_KEY=your_gemini_api_key_here
 ```
-The server will start at `http://127.0.0.1:8000`.
+> [!NOTE]
+> If no Gemini API key is provided, the application runs smoothly using its **Deterministic Grounded RAG Clinical Engine** without any errors.
 
-### 4. Open the Web Frontend
-Open `index.html` in your browser (or use Live Server). Enter your lifestyle and study metrics to get your predicted mental health score!
+### Step 5: Start the FastAPI Server
+```bash
+uvicorn main:app --reload --port 8000
+```
+
+### Step 6: Open the Dashboard
+Open your web browser and navigate to:
+👉 **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**
+
+Click any of the **1-Click Test Presets** (e.g. `Balanced Student` or `Exam Burnout`) and click **"Compute ML Signal & RAG Insights"**!
 
 ---
 
-## 📁 Repository Structure
+## 🧪 Automated Testing with Pytest
 
-```text
-├── index.html                                      # Frontend interface
-├── style.css                                       # Frontend styling
-├── script.js                                       # Frontend API integration logic
-├── main.py                                         # FastAPI server & prediction endpoint
-├── Mental_Health_Model.pkl                         # Trained Scikit-Learn model
-├── ML_Project.ipynb                                # Data analysis & model training notebook
-├── ML Project.html                                 # Exported notebook HTML
-├── Student Social Media And Mental Health Impact.csv # Dataset
-├── requirements.txt                                # Python dependencies
-└── .gitignore                                      # Ignored files (pycache, etc.)
+The project includes an automated test suite covering API contracts, boundary validation, SHAP integrity, and database security.
+
+Run all tests:
+```bash
+python -m pytest -v
 ```
+
+### Test Coverage Summary:
+- `test_health_check`: Verifies server status, database connection, and model readiness.
+- `test_predict_success`: Validates end-to-end ML prediction, SHAP attribution, and RAG plan.
+- `test_predict_validation_error_negative_age`: Confirms Pydantic rejects invalid inputs (e.g. age < 10).
+- `test_predict_validation_error_excessive_sleep`: Rejects boundary violations (e.g. sleep > 24 hrs).
+- `test_sql_benchmark_unauthorized`: Verifies 401 Unauthorized without API key.
+- `test_sql_benchmark_authorized`: Confirms benchmark executes with valid `X-API-KEY`.
+- `test_model_inference_bounds`: Ensures scores stay bounded between 0.0 and 10.0.
+- `test_shap_explanation_integrity`: Verifies Shapley values and feature rankings.
+- `test_rag_guidelines_retrieval`: Validates evidence-based guideline matching.
+
+**Result:** `9 passed in 21.01s (100% Passing)` ✅
+
+---
+
+## 📡 API Reference & Endpoints
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| **GET** | `/` | Public | Serves the web dashboard (`index.html`) |
+| **GET** | `/health` | Public | System health check (DB, model, latency) |
+| **POST** | `/predict` | Public (Rate-limited) | Runs inference, computes SHAP, returns RAG plan |
+| **GET** | `/api/benchmark-sql` | Protected (`X-API-KEY`) | Executes query plan benchmark on SQLite |
+| **GET** | `/api/assessments/recent`| Protected (`X-API-KEY`) | Retrieves recently logged assessments |
+| **GET** | `/docs` | Public | Interactive Swagger UI API documentation |
+
+---
+
+## 👨‍💻 Author
+
+**Dhruv Kumrawat**  
+Master of Computer Applications (MCA), National Institute of Technology, Warangal (NIT Warangal)  
+- **GitHub:** [@dhruvkumrawat21](https://github.com/dhruvkumrawat21)  
+- **LinkedIn:** [dhruv-kumrawat21](https://www.linkedin.com/in/dhruv-kumrawat21)  
+
+---
+
+## 📄 License
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

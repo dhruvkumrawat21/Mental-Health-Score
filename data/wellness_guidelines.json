@@ -1,0 +1,62 @@
+[
+  {
+    "id": "SLEEP_01",
+    "category": "sleep",
+    "target_metric": "Sleep_Hours_Per_Night",
+    "trigger": "sleep < 6.0",
+    "title": "Sleep Restoration & REM Optimization",
+    "guideline_text": "Sleeping fewer than 6 hours disrupts hippocampal memory consolidation and increases baseline amygdala emotional reactivity by up to 60%.",
+    "recommendation": "Establish a consistent 7-hour sleep window with a 45-minute zero-screen buffer before bed to stimulate endogenous melatonin production.",
+    "evidence_source": "National Sleep Foundation (NSF) Clinical Guidelines"
+  },
+  {
+    "id": "SCREEN_01",
+    "category": "screen_time",
+    "target_metric": "Daily_Unlocks",
+    "trigger": "daily_unlocks > 70",
+    "title": "Cognitive Fragmentation & Unlock Boundary Control",
+    "guideline_text": "Excessive phone unlocks (>70 times/day) induce continuous partial attention, increasing task-switching latency and psychological distress.",
+    "recommendation": "Enable notification batching and schedule 3 discrete communication check-ins (e.g., 12 PM, 4 PM, 8 PM) to eliminate continuous attentional capture.",
+    "evidence_source": "Journal of Behavioral Addictions & Digital Hygiene Standard"
+  },
+  {
+    "id": "SCREEN_02",
+    "category": "screen_time",
+    "target_metric": "Avg_Daily_Usage_Hours",
+    "trigger": "avg_daily_usage_hours > 5.0",
+    "title": "Digital Detox & Dopamine Rebalancing",
+    "guideline_text": "Passive screen exposure exceeding 5 hours daily directly correlates with depressive affect and sleep phase delay.",
+    "recommendation": "Impose a daily digital curfew 1 hour before sleep and replace bedtime browsing with audiobooks or low-light analog reading.",
+    "evidence_source": "WHO Digital Health & Screen Hygiene Advisory"
+  },
+  {
+    "id": "PHYS_01",
+    "category": "physical_activity",
+    "target_metric": "Physical_Activity_Hours",
+    "trigger": "physical_activity_hours < 0.8",
+    "title": "Neurotrophic Exercise Activation",
+    "guideline_text": "Aerobic physical activity stimulates Brain-Derived Neurotrophic Factor (BDNF) synthesis and reduces circulating cortisol.",
+    "recommendation": "Incorporate a 25-minute brisk walk or moderate cardio session into morning routines at least 4 days per week.",
+    "evidence_source": "American College of Sports Medicine (ACSM)"
+  },
+  {
+    "id": "STRESS_01",
+    "category": "stress_management",
+    "target_metric": "Stress_Level",
+    "trigger": "stress_level in ['High', 'Very High']",
+    "title": "Physiological Sigh & Parasympathetic Reset",
+    "guideline_text": "Prolonged autonomic hyperarousal impairs prefrontal cortex executive functioning.",
+    "recommendation": "Practice the double-inhalation physiological sigh (two deep nasal inhales followed by one prolonged oral exhale) for 3 minutes twice daily.",
+    "evidence_source": "Stanford Neurobiology Stress Regulation Protocol"
+  },
+  {
+    "id": "STUDY_01",
+    "category": "study_habits",
+    "target_metric": "Study_Hours",
+    "trigger": "study_hours > 6.0",
+    "title": "Ultradian Rhythm & Distributed Learning",
+    "guideline_text": "Uninterrupted study sessions longer than 90 minutes lead to steep cognitive fatigue curves and diminishing returns.",
+    "recommendation": "Adopt a 50/10 Pomodoro cadence: 50 minutes of deep focused work followed by a 10-minute complete cognitive detachment break.",
+    "evidence_source": "Cognitive Psychology Review on Spacing and Retrieval"
+  }
+]

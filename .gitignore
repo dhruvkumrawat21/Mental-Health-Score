@@ -29,6 +29,10 @@ wheels/
 # VS Code
 .vscode/
 
+# Database
+*.db
+*.sqlite3
+
 # Environment variables
 .env
 .env.*
