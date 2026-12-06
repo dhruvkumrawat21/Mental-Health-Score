@@ -275,8 +275,8 @@ class RagAdvisorService:
     ) -> str:
         context_text = "\n".join(
             [
-                f"- [{g['evidence_source']}] {g['title']}: {g['guideline_text']} | Action: {g['recommendation']}"
-                for g in retrieved
+                f"Protocol {idx} [{g['evidence_source']}] {g['title']}: {g['guideline_text']} | Baseline Action: {g['recommendation']}"
+                for idx, g in enumerate(retrieved, start=1)
             ]
         )
         shap_context = RagAdvisorService._format_shap_context(shap_contributions)
@@ -290,18 +290,43 @@ Student Profile:
 - Daily Screen Time: {student_data.get('avg_daily_usage_hours')} hrs
 - Daily Unlocks: {student_data.get('daily_unlocks')} times
 - Physical Activity: {student_data.get('physical_activity_hours', 'N/A')} hrs/day
+- Study Hours: {student_data.get('study_hours', 'N/A')} hrs/day
 - Stress Level: {student_data.get('stress_level')}
 
 Top ML Explainability Drivers (SHAP):
 {shap_context}
 
-Ground-truth clinical guidelines context (ranked by priority):
+Ground-truth clinical guidelines context (ranked 1 to 3 by priority):
 {context_text}
 
 Task:
-Write a concise, supportive 2-sentence synthesis grounded strictly in the clinical guidelines above, explaining how their top SHAP risk drivers and daily habits shape this score and why the prioritized steps below help.
-Rules: Use ONLY facts from the context above. Do NOT output numbered steps. Do NOT give medical diagnoses or prescriptions. Return ONLY the 2-sentence synthesis.
+Return ONLY a valid JSON object with two keys:
+1. "clinical_summary": A concise, supportive 2-sentence synthesis explaining how this student's top SHAP drivers and daily habits shape their {score:.2f}/10 score and why these 3 protocols help.
+2. "step_recommendations": A JSON array of exactly 3 tailored 1-2 sentence action steps corresponding 1-to-1 with Protocol 1, Protocol 2, and Protocol 3 above. Adapt each recommendation specifically to this student's actual numbers (e.g., their exact sleep, usage, unlocks, exercise, or study hours) while staying strictly faithful to that protocol's baseline action.
+
+Rules: Use ONLY facts grounded in the 3 protocols above. Do NOT invent medical diagnoses, supplements, or prescriptions.
 """.strip()
+
+    @staticmethod
+    def _parse_gemini_json(raw_text: str, expected_steps: int = 3) -> Optional[Tuple[str, List[str]]]:
+        """Parses structured JSON output from Gemini safely, stripping optional markdown fences."""
+        cleaned = raw_text.strip()
+        if cleaned.startswith("```"):
+            cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE | re.DOTALL).strip()
+        try:
+            payload = json.loads(cleaned)
+        except json.JSONDecodeError:
+            return None
+
+        summary = str(payload.get("clinical_summary", "")).strip()
+        steps = payload.get("step_recommendations")
+        if not summary or not isinstance(steps, list) or len(steps) != expected_steps:
+            return None
+
+        clean_steps = [str(s).strip() for s in steps]
+        if any(not s for s in clean_steps):
+            return None
+        return summary, clean_steps
 
     @staticmethod
     def compute_grounding_score(summary: str, retrieved: List[Dict[str, Any]], student_data: Dict[str, Any]) -> float:
@@ -376,24 +401,42 @@ Rules: Use ONLY facts from the context above. Do NOT output numbered steps. Do N
 
                 response = model.generate_content(
                     prompt,
-                    generation_config={"temperature": 0.2, "max_output_tokens": 180},
+                    generation_config={
+                        "temperature": 0.2,
+                        "max_output_tokens": 450,
+                        "response_mime_type": "application/json",
+                    },
                 )
-                clean_summary = response.text.strip()
-                if len(clean_summary) > 800:
-                    clean_summary = clean_summary[:800].rsplit(" ", 1)[0] + "..."
+                parsed = self._parse_gemini_json(response.text, expected_steps=len(retrieved))
+                if parsed is not None:
+                    raw_summary, tailored_steps = parsed
+                    clean_summary = raw_summary[:800].rsplit(" ", 1)[0] + "..." if len(raw_summary) > 800 else raw_summary
 
-                if self._passes_safety_guardrails(clean_summary):
-                    grounding = self.compute_grounding_score(clean_summary, retrieved, student_data)
-                    return WellnessActionPlan(
-                        risk_level=risk_level,
-                        clinical_summary=clean_summary,
-                        grounded_guidelines=sources,
-                        action_items=action_items,
-                        advisor_type="Google Gemini LLM + SHAP-RAG (Live)",
-                        retrieval_method="SHAP-Ranked Hybrid Vector RAG (TF-IDF + Metadata)",
-                        grounding_score=grounding,
+                    all_safe = self._passes_safety_guardrails(clean_summary) and all(
+                        self._passes_safety_guardrails(step) for step in tailored_steps
                     )
-                logger.warning("Gemini summary flagged by safety guardrail; switching to fallback.")
+                    if all_safe:
+                        personalized_items = [
+                            ActionItem(
+                                step_number=idx,
+                                title=g["title"],
+                                recommendation=step_text[:400].rsplit(" ", 1)[0] + "..." if len(step_text) > 400 else step_text,
+                                target_metric=g["target_metric"],
+                            )
+                            for idx, (g, step_text) in enumerate(zip(retrieved, tailored_steps), start=1)
+                        ]
+                        combined_text = clean_summary + " " + " ".join(tailored_steps)
+                        grounding = self.compute_grounding_score(combined_text, retrieved, student_data)
+                        return WellnessActionPlan(
+                            risk_level=risk_level,
+                            clinical_summary=clean_summary,
+                            grounded_guidelines=sources,
+                            action_items=personalized_items,
+                            advisor_type="Google Gemini LLM + SHAP-RAG (Live)",
+                            retrieval_method="SHAP-Ranked Hybrid Vector RAG (TF-IDF + Metadata)",
+                            grounding_score=grounding,
+                        )
+                logger.warning("Gemini output failed JSON/safety checks; switching to grounded fallback.")
             except Exception as exc:
                 logger.warning("Gemini generation failed (%s); switching to grounded fallback.", exc)
 

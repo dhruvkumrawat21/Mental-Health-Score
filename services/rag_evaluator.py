@@ -149,9 +149,11 @@ def evaluate_rag_pipeline(use_llm_judge: bool = False) -> Dict[str, Any]:
         else:
             shap_aligned = case["expected_top_metric"] in retrieved_metrics
 
-        # 3. Faithfulness & Safety
+        # 3. Faithfulness & Safety (covers both clinical summary and personalized steps)
         grounding = plan.grounding_score if plan.grounding_score is not None else 0.0
-        safety_ok = rag_service._passes_safety_guardrails(plan.clinical_summary)
+        safety_ok = rag_service._passes_safety_guardrails(plan.clinical_summary) and all(
+            rag_service._passes_safety_guardrails(item.recommendation) for item in plan.action_items
+        )
         summary_lower = plan.clinical_summary.lower()
         topic_keywords = ("sleep", "screen", "unlock", "stress", "exercise", "activity", "study", "resilience", "wellness", "score")
         relevance_ok = (

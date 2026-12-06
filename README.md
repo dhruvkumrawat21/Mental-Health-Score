@@ -234,8 +234,8 @@ Mental-Health-Score-main-dhruv/
   1. **Document Loader & Splitter:** Loads 8 curated lifestyle protocols from `data/wellness_guidelines.json` and chunks them into overlapping word windows with metadata (`target_metric`, `evidence_source`, `rule`).
   2. **Local Vector Store:** Indexes protocol chunks using `TfidfVectorizer` (1–2 n-grams) and cosine similarity for fast, deterministic offline & production retrieval.
   3. **SHAP-Driven Hybrid Retrieval:** Combines **SHAP negative impact magnitude**, **structured metadata threshold rules**, and **vector cosine similarity** so the student's biggest SHAP risk driver always ranks Step #1.
-  4. **Context Engineering & Grounded Generation:** Sends student metrics, top SHAP drivers, and Top-3 retrieved protocols to Google Gemini (`gemini-flash-lite-latest`, `temperature=0.2`) with strict anti-prescription constraints.
-  5. **Guardrails & Deterministic Fallback:** Validates generated text against banned medical terms, computes a **grounding score** (`0.0–1.0`), caps length at 800 chars, and automatically falls back to a deterministic grounded template if Gemini is unavailable.
+  4. **Context Engineering & Grounded JSON Generation:** Sends student metrics, top SHAP drivers, and Top-3 retrieved protocols to Google Gemini (`gemini-flash-lite-latest`, `temperature=0.2`, `response_mime_type="application/json"`) to generate a tailored 2-sentence synthesis AND 3 student-specific action steps anchored strictly to the retrieved guidelines.
+  5. **Guardrails & Deterministic Fallback:** Validates both the summary and all 3 tailored steps against banned medical terms, computes a **grounding score** (`0.0–1.0`), caps length, and automatically falls back to deterministic KB protocols if Gemini is unavailable or flagged.
 - **Automated RAG Evaluation (`python -m services.rag_evaluator`):**
   - Evaluated across 5 golden student profiles: **Retrieval Hit@3 = 1.00**, **SHAP Alignment = 0.80**, **Avg Grounding Score = 1.00**, **Safety Pass Rate = 1.00**, **Relevance Pass Rate = 1.00**.
 
