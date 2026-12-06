@@ -8,7 +8,10 @@
 [![SHAP](https://img.shields.io/badge/Explainable%20AI-SHAP%20TreeExplainer-red.svg)](https://shap.readthedocs.io/)
 [![Google Gemini](https://img.shields.io/badge/GenAI%20RAG-Gemini%20LLM-4285F4.svg)](https://aistudio.google.com/)
 [![Pytest](https://img.shields.io/badge/Tests-11%20Passed%20%28100%25%29-brightgreen.svg)](https://docs.pytest.org/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render%20App-6366F1.svg)](https://shap-rag-wellness-ai.onrender.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+> **Live Web App:** [https://shap-rag-wellness-ai.onrender.com/](https://shap-rag-wellness-ai.onrender.com/) | **Interactive API Docs:** [Swagger UI](https://shap-rag-wellness-ai.onrender.com/docs)
 
 ---
 

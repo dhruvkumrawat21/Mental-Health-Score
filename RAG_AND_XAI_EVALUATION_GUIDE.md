@@ -1,6 +1,6 @@
 # Explainable AI (SHAP) & SHAP-Ranked RAG Evaluation Guide
 
-**Project:** Student Mental Health Score Predictor  
+**Project:** Student Mental Health Score Predictor ([Live Demo](https://shap-rag-wellness-ai.onrender.com/))  
 **Core Modules:** [shap_explainer.py](services/shap_explainer.py), [rag_advisor.py](services/rag_advisor.py), [rag_evaluator.py](services/rag_evaluator.py), [wellness_guidelines.json](data/wellness_guidelines.json)
 
 ---
