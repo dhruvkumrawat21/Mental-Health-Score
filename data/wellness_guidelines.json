@@ -3,10 +3,11 @@
     "id": "SLEEP_01",
     "category": "sleep",
     "target_metric": "Sleep_Hours_Per_Night",
-    "trigger": "sleep < 6.0",
+    "trigger": "sleep_hours_per_night < 6.5",
+    "rule": { "field": "sleep_hours_per_night", "op": "lt", "value": 6.5 },
     "title": "Sleep Restoration & REM Optimization",
-    "guideline_text": "Sleeping fewer than 6 hours disrupts hippocampal memory consolidation and increases baseline amygdala emotional reactivity by up to 60%.",
-    "recommendation": "Establish a consistent 7-hour sleep window with a 45-minute zero-screen buffer before bed to stimulate endogenous melatonin production.",
+    "guideline_text": "Sleeping fewer than 6.5 hours disrupts hippocampal memory consolidation, impairs circadian recovery, and increases baseline amygdala emotional reactivity by up to 60%.",
+    "recommendation": "Establish a consistent 7-to-8 hour sleep window with a 45-minute zero-screen buffer before bed to stimulate endogenous melatonin production.",
     "evidence_source": "National Sleep Foundation (NSF) Clinical Guidelines"
   },
   {
@@ -14,8 +15,9 @@
     "category": "screen_time",
     "target_metric": "Daily_Unlocks",
     "trigger": "daily_unlocks > 70",
+    "rule": { "field": "daily_unlocks", "op": "gt", "value": 70 },
     "title": "Cognitive Fragmentation & Unlock Boundary Control",
-    "guideline_text": "Excessive phone unlocks (>70 times/day) induce continuous partial attention, increasing task-switching latency and psychological distress.",
+    "guideline_text": "Excessive phone unlocks (>70 times/day) induce continuous partial attention, increasing task-switching latency, dopamine craving loops, and psychological distress.",
     "recommendation": "Enable notification batching and schedule 3 discrete communication check-ins (e.g., 12 PM, 4 PM, 8 PM) to eliminate continuous attentional capture.",
     "evidence_source": "Journal of Behavioral Addictions & Digital Hygiene Standard"
   },
@@ -23,20 +25,22 @@
     "id": "SCREEN_02",
     "category": "screen_time",
     "target_metric": "Avg_Daily_Usage_Hours",
-    "trigger": "avg_daily_usage_hours > 5.0",
+    "trigger": "avg_daily_usage_hours > 4.5",
+    "rule": { "field": "avg_daily_usage_hours", "op": "gt", "value": 4.5 },
     "title": "Digital Detox & Dopamine Rebalancing",
-    "guideline_text": "Passive screen exposure exceeding 5 hours daily directly correlates with depressive affect and sleep phase delay.",
-    "recommendation": "Impose a daily digital curfew 1 hour before sleep and replace bedtime browsing with audiobooks or low-light analog reading.",
+    "guideline_text": "Passive screen exposure exceeding 4.5 hours daily directly correlates with depressive affect, social comparison strain, and evening sleep phase delay.",
+    "recommendation": "Impose a daily digital curfew 1 hour before sleep, set app timers on high-scroll feeds, and replace bedtime browsing with audio or low-light analog reading.",
     "evidence_source": "WHO Digital Health & Screen Hygiene Advisory"
   },
   {
     "id": "PHYS_01",
     "category": "physical_activity",
     "target_metric": "Physical_Activity_Hours",
-    "trigger": "physical_activity_hours < 0.8",
+    "trigger": "physical_activity_hours < 1.0",
+    "rule": { "field": "physical_activity_hours", "op": "lt", "value": 1.0 },
     "title": "Neurotrophic Exercise Activation",
-    "guideline_text": "Aerobic physical activity stimulates Brain-Derived Neurotrophic Factor (BDNF) synthesis and reduces circulating cortisol.",
-    "recommendation": "Incorporate a 25-minute brisk walk or moderate cardio session into morning routines at least 4 days per week.",
+    "guideline_text": "Insufficient daily movement (<1.0 hr/day) limits Brain-Derived Neurotrophic Factor (BDNF) synthesis and slows circulating cortisol clearance.",
+    "recommendation": "Incorporate a 25-to-30 minute brisk walk or moderate aerobic cardio session into morning routines at least 4 days per week.",
     "evidence_source": "American College of Sports Medicine (ACSM)"
   },
   {
@@ -44,8 +48,9 @@
     "category": "stress_management",
     "target_metric": "Stress_Level",
     "trigger": "stress_level in ['High', 'Very High']",
+    "rule": { "field": "stress_level", "op": "in", "value": ["High", "Very High"] },
     "title": "Physiological Sigh & Parasympathetic Reset",
-    "guideline_text": "Prolonged autonomic hyperarousal impairs prefrontal cortex executive functioning.",
+    "guideline_text": "Prolonged autonomic hyperarousal under High or Very High stress impairs prefrontal cortex executive functioning and emotional regulation.",
     "recommendation": "Practice the double-inhalation physiological sigh (two deep nasal inhales followed by one prolonged oral exhale) for 3 minutes twice daily.",
     "evidence_source": "Stanford Neurobiology Stress Regulation Protocol"
   },
@@ -54,9 +59,32 @@
     "category": "study_habits",
     "target_metric": "Study_Hours",
     "trigger": "study_hours > 6.0",
+    "rule": { "field": "study_hours", "op": "gt", "value": 6.0 },
     "title": "Ultradian Rhythm & Distributed Learning",
-    "guideline_text": "Uninterrupted study sessions longer than 90 minutes lead to steep cognitive fatigue curves and diminishing returns.",
-    "recommendation": "Adopt a 50/10 Pomodoro cadence: 50 minutes of deep focused work followed by a 10-minute complete cognitive detachment break.",
+    "guideline_text": "Uninterrupted study sessions exceeding 6 hours/day without structured breaks lead to steep cognitive fatigue curves, mental exhaustion, and diminishing retention.",
+    "recommendation": "Adopt a 50/10 Pomodoro cadence: 50 minutes of deep focused work followed by a 10-minute complete screen-free cognitive detachment break.",
     "evidence_source": "Cognitive Psychology Review on Spacing and Retrieval"
+  },
+  {
+    "id": "SOCIAL_01",
+    "category": "digital_hygiene",
+    "target_metric": "Social_Media_Profile",
+    "trigger": "avg_daily_usage_hours > 3.5",
+    "rule": { "field": "avg_daily_usage_hours", "op": "gt", "value": 3.5 },
+    "title": "Intentional Social Feed Curation",
+    "guideline_text": "Passive entertainment scrolling on algorithmic social platforms amplifies upward social comparison and emotional fatigue compared to goal-directed communication.",
+    "recommendation": "Move social media apps off the home screen, unfollow anxiety-inducing accounts, and switch default browsing to intentional, time-boxed sessions.",
+    "evidence_source": "APA Digital Media & Adolescent Well-Being Advisory"
+  },
+  {
+    "id": "RESILIENCE_01",
+    "category": "maintenance",
+    "target_metric": "Maintenance",
+    "trigger": "score >= 7.5",
+    "rule": { "field": "score", "op": "gte", "value": 7.5 },
+    "title": "Resilience Maintenance & Habit Anchoring",
+    "guideline_text": "Maintaining stable sleep, balanced screen time, and regular physical movement creates a protective cognitive buffer during high-pressure exam weeks.",
+    "recommendation": "Protect your current sleep and exercise anchors during busy academic cycles and run a weekly 10-minute digital-habit audit.",
+    "evidence_source": "Harvard Health Behavioral Resilience Framework"
   }
 ]

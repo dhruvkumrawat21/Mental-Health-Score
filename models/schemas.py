@@ -37,6 +37,8 @@ class WellnessActionPlan(BaseModel):
     grounded_guidelines : List[str]
     action_items        : List[ActionItem]
     advisor_type        : str
+    retrieval_method    : str = "SHAP-Ranked Hybrid Vector RAG"
+    grounding_score     : Optional[float] = None
 
 
 class PredictionResponse(BaseModel):

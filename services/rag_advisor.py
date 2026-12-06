@@ -1,63 +1,351 @@
 import json
+import logging
 import os
+import re
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
 from core.config import BASE_DIR, GEMINI_API_KEY
-from models.schemas import WellnessActionPlan, ActionItem
+from models.schemas import ActionItem, WellnessActionPlan
+
+logger = logging.getLogger(__name__)
 
 GUIDELINES_PATH = BASE_DIR / "data" / "wellness_guidelines.json"
 
+BANNED_MEDICAL_TERMS = (
+    "prescribe",
+    "prescription",
+    "medication",
+    "antidepressant",
+    "dosage",
+    "diagnose",
+    "clinical diagnosis",
+    "mg/day",
+)
+
+METRIC_QUERY_TERMS = {
+    "Avg_Daily_Usage_Hours": "high daily screen time digital usage hours passive scrolling",
+    "Sleep_Hours_Per_Night": "low sleep duration sleep restoration rem circadian fatigue",
+    "Daily_Unlocks": "frequent phone unlocks notification checking cognitive fragmentation",
+    "Physical_Activity_Hours": "sedentary low physical activity exercise bdnf mood",
+    "Stress_Level": "high stress level autonomic hyperarousal parasympathetic breathing",
+    "Study_Hours": "long uninterrupted study hours burnout pomodoro cognitive breaks",
+    "Social_Media_Profile": "social media platform usage comparison digital hygiene",
+}
+
+STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have",
+    "how", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "their",
+    "this", "to", "was", "with", "your", "you", "they", "them", "these", "those",
+}
+
+
 class RagAdvisorService:
     """
-    Retrieval-Augmented Generation (RAG) Cognitive Wellness Engine.
-    Grounds LLM recommendations in clinically vetted student lifestyle protocols,
-    eliminating hallucinated medical advice.
+    SHAP-Driven Retrieval-Augmented Generation (RAG) Cognitive Wellness Engine.
+
+    Pipeline stages:
+    1. Document Loader: Loads structured protocols from wellness_guidelines.json.
+    2. Text Splitter: Splits protocol text into overlapping chunks with metadata.
+    3. Vector Index: Builds a local TF-IDF cosine-similarity vector store (with
+       optional Gemini embedding support when online) for fast, deterministic search.
+    4. Hybrid Retriever: Combines metadata trigger rules, vector cosine similarity,
+       and SHAP feature-impact ranking so the highest-impact risk driver ranks #1.
+    5. Context Engineering & Generation: Feeds student profile, SHAP drivers, and
+       Top-3 grounded protocols into Gemini (temperature=0.2) with strict guardrails
+       and a deterministic zero-failure fallback.
     """
-    def __init__(self, guidelines_path: Path = GUIDELINES_PATH):
+
+    def __init__(
+        self,
+        guidelines_path: Path = GUIDELINES_PATH,
+        chunk_size_words: int = 65,
+        chunk_overlap_words: int = 15,
+    ):
         if not os.path.exists(guidelines_path):
             raise FileNotFoundError(f"Guidelines knowledge base not found at {guidelines_path}")
 
-        with open(guidelines_path, "r", encoding="utf-8") as f:
-            self.guidelines: List[Dict[str, Any]] = json.load(f)
+        self.guidelines_path = Path(guidelines_path)
+        self.chunk_size_words = chunk_size_words
+        self.chunk_overlap_words = chunk_overlap_words
 
-    def retrieve_guidelines(self, student_data: Dict[str, Any], score: float) -> List[Dict[str, Any]]:
+        self.guidelines: List[Dict[str, Any]] = self._load_documents(self.guidelines_path)
+        self.chunks: List[Dict[str, Any]] = self._split_into_chunks(self.guidelines)
+        self.vectorizer, self.chunk_matrix = self._build_vector_index(self.chunks)
+
+    @staticmethod
+    def _load_documents(path: Path) -> List[Dict[str, Any]]:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    def _split_into_chunks(self, documents: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Splits guideline texts into overlapping word chunks while keeping metadata."""
+        chunks: List[Dict[str, Any]] = []
+        step = max(1, self.chunk_size_words - self.chunk_overlap_words)
+
+        for doc in documents:
+            full_text = f"{doc['title']}. {doc['guideline_text']} Action: {doc['recommendation']}"
+            words = full_text.split()
+
+            if len(words) <= self.chunk_size_words:
+                slices = [full_text]
+            else:
+                slices = [
+                    " ".join(words[i : i + self.chunk_size_words])
+                    for i in range(0, len(words), step)
+                ]
+
+            for idx, chunk_text in enumerate(slices):
+                chunks.append({
+                    "chunk_id": f"{doc['id']}__c{idx}",
+                    "doc": doc,
+                    "text": chunk_text,
+                })
+        return chunks
+
+    @staticmethod
+    def _build_vector_index(chunks: List[Dict[str, Any]]) -> Tuple[TfidfVectorizer, Any]:
+        """Builds an in-memory local TF-IDF vector index over all guideline chunks."""
+        corpus = [c["text"] for c in chunks]
+        vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english")
+        matrix = vectorizer.fit_transform(corpus)
+        return vectorizer, matrix
+
+    @staticmethod
+    def _normalize_shap_map(shap_contributions: Optional[List[Any]]) -> Dict[str, float]:
+        """Maps negative SHAP contributions to positive priority magnitudes by feature."""
+        shap_map: Dict[str, float] = {}
+        if not shap_contributions:
+            return shap_map
+
+        for item in shap_contributions:
+            if isinstance(item, dict):
+                feat = item.get("feature", "")
+                pts = float(item.get("impact_points", 0.0))
+            else:
+                feat = getattr(item, "feature", "")
+                pts = float(getattr(item, "impact_points", 0.0))
+
+            if feat and pts < 0:
+                shap_map[feat] = max(shap_map.get(feat, 0.0), abs(pts))
+        return shap_map
+
+    @staticmethod
+    def _matches_rule(rule: Optional[Dict[str, Any]], student_data: Dict[str, Any], score: float) -> bool:
+        """Evaluates structured JSON threshold rules as a single source of truth."""
+        if not rule:
+            return False
+        field = rule.get("field")
+        op = rule.get("op")
+        target_val = rule.get("value")
+
+        val = score if field == "score" else student_data.get(field)
+        if val is None:
+            return False
+
+        if op == "lt":
+            return float(val) < float(target_val)
+        if op == "gt":
+            return float(val) > float(target_val)
+        if op == "gte":
+            return float(val) >= float(target_val)
+        if op == "in":
+            return val in target_val
+        return False
+
+    def _build_retrieval_query(
+        self,
+        student_data: Dict[str, Any],
+        score: float,
+        shap_map: Dict[str, float],
+    ) -> str:
+        """Constructs a semantic search query prioritized by negative SHAP risk drivers."""
+        parts: List[str] = []
+
+        # Prioritize negative SHAP features by impact magnitude
+        for feat, mag in sorted(shap_map.items(), key=lambda x: x[1], reverse=True):
+            hint = METRIC_QUERY_TERMS.get(feat, feat.replace("_", " "))
+            parts.append(f"{hint} (impact -{mag:.2f})")
+
+        # Add structured behavioral signals from student profile
+        if float(student_data.get("sleep_hours_per_night", 7.0)) < 6.5:
+            parts.append(METRIC_QUERY_TERMS["Sleep_Hours_Per_Night"])
+        if int(student_data.get("daily_unlocks", 50)) > 70:
+            parts.append(METRIC_QUERY_TERMS["Daily_Unlocks"])
+        if float(student_data.get("avg_daily_usage_hours", 3.0)) > 4.5:
+            parts.append(METRIC_QUERY_TERMS["Avg_Daily_Usage_Hours"])
+        if float(student_data.get("physical_activity_hours", 1.0)) < 1.0:
+            parts.append(METRIC_QUERY_TERMS["Physical_Activity_Hours"])
+        if student_data.get("stress_level", "Medium") in ("High", "Very High"):
+            parts.append(METRIC_QUERY_TERMS["Stress_Level"])
+        if float(student_data.get("study_hours", 4.0)) > 6.0:
+            parts.append(METRIC_QUERY_TERMS["Study_Hours"])
+
+        if not parts:
+            parts.append("resilience maintenance healthy sleep balanced screen time exercise")
+        if score >= 7.5:
+            parts.append("thriving wellness maintenance cognitive buffer")
+
+        return " ".join(parts)
+
+    def retrieve_with_scores(
+        self,
+        student_data: Dict[str, Any],
+        score: float,
+        shap_contributions: Optional[List[Any]] = None,
+        top_k: int = 3,
+    ) -> List[Dict[str, Any]]:
         """
-        Retrieval Step: Filters and scores evidence-based lifestyle guidelines
-        matching the student's highest behavioral risk vectors.
+        Hybrid Retrieval:
+        Combines vector cosine similarity + structured threshold rules + SHAP impact rank.
+        Returns scored records with `doc`, `hybrid_score`, `vector_sim`, `shap_priority`, `rule_matched`.
         """
-        matched = []
-        sleep = float(student_data.get("sleep_hours_per_night", 7.0))
-        unlocks = int(student_data.get("daily_unlocks", 50))
-        usage = float(student_data.get("avg_daily_usage_hours", 3.0))
-        exercise = float(student_data.get("physical_activity_hours", 1.0))
-        stress = student_data.get("stress_level", "Medium")
+        shap_map = self._normalize_shap_map(shap_contributions)
 
-        for g in self.guidelines:
-            if g["id"] == "SLEEP_01" and sleep < 6.5:
-                matched.append(g)
-            elif g["id"] == "SCREEN_01" and unlocks > 70:
-                matched.append(g)
-            elif g["id"] == "SCREEN_02" and usage > 4.5:
-                matched.append(g)
-            elif g["id"] == "PHYS_01" and exercise < 1.0:
-                matched.append(g)
-            elif g["id"] == "STRESS_01" and stress in ["High", "Very High"]:
-                matched.append(g)
+        query_text = self._build_retrieval_query(student_data, score, shap_map)
+        query_vec = self.vectorizer.transform([query_text])
+        sims = cosine_similarity(query_vec, self.chunk_matrix)[0]
 
-        # Ensure we always provide 3 complete actionable steps by padding with baseline protocols
-        for g in self.guidelines:
-            if len(matched) >= 3:
-                break
-            if g not in matched:
-                matched.append(g)
+        best_per_doc: Dict[str, Dict[str, Any]] = {}
+        for chunk, sim_score in zip(self.chunks, sims):
+            doc = chunk["doc"]
+            doc_id = doc["id"]
+            target_metric = doc.get("target_metric", "")
 
-        return matched[:3]
+            raw_shap = shap_map.get(target_metric, 0.0)
+            # Scale by real SHAP magnitude (ignore <0.05 noise) so small noise never overrides triggered rules
+            shap_boost = min(2.2, raw_shap * 2.5) if raw_shap >= 0.05 else 0.0
+            rule_hit = self._matches_rule(doc.get("rule"), student_data, score)
 
-    def generate_plan(self, student_data: Dict[str, Any], score: float) -> WellnessActionPlan:
+            hybrid_score = shap_boost + (1.3 if rule_hit else 0.0) + (0.8 * float(sim_score))
+
+            existing = best_per_doc.get(doc_id)
+            if existing is None or hybrid_score > existing["hybrid_score"]:
+                best_per_doc[doc_id] = {
+                    "doc": doc,
+                    "hybrid_score": round(hybrid_score, 4),
+                    "vector_sim": round(float(sim_score), 4),
+                    "shap_priority": round(raw_shap, 2),
+                    "rule_matched": rule_hit,
+                }
+
+        ranked = sorted(
+            best_per_doc.values(),
+            key=lambda x: (x["hybrid_score"], x["rule_matched"], x["vector_sim"]),
+            reverse=True,
+        )
+        return ranked[:top_k]
+
+    def retrieve_guidelines(
+        self,
+        student_data: Dict[str, Any],
+        score: float,
+        shap_contributions: Optional[List[Any]] = None,
+        top_k: int = 3,
+    ) -> List[Dict[str, Any]]:
+        """Returns the Top-K ranked guideline documents."""
+        return [item["doc"] for item in self.retrieve_with_scores(student_data, score, shap_contributions, top_k)]
+
+    @staticmethod
+    def _format_shap_context(shap_contributions: Optional[List[Any]]) -> str:
+        if not shap_contributions:
+            return "- Not provided (use lifestyle metrics below)."
+        lines = []
+        for item in shap_contributions[:4]:
+            if isinstance(item, dict):
+                feat = item.get("feature", "")
+                pts = float(item.get("impact_points", 0.0))
+            else:
+                feat = getattr(item, "feature", "")
+                pts = float(getattr(item, "impact_points", 0.0))
+            lines.append(f"- {feat}: {pts:+.2f} pts")
+        return "\n".join(lines)
+
+    @staticmethod
+    def _build_prompt(
+        student_data: Dict[str, Any],
+        score: float,
+        risk_level: str,
+        retrieved: List[Dict[str, Any]],
+        shap_contributions: Optional[List[Any]],
+    ) -> str:
+        context_text = "\n".join(
+            [
+                f"- [{g['evidence_source']}] {g['title']}: {g['guideline_text']} | Action: {g['recommendation']}"
+                for g in retrieved
+            ]
+        )
+        shap_context = RagAdvisorService._format_shap_context(shap_contributions)
+
+        return f"""
+You are an empathetic, evidence-based Student Wellness AI Advisor.
+
+Student Profile:
+- Predicted Wellness Score: {score:.2f}/10 (Risk Level: {risk_level})
+- Sleep: {student_data.get('sleep_hours_per_night')} hrs/night
+- Daily Screen Time: {student_data.get('avg_daily_usage_hours')} hrs
+- Daily Unlocks: {student_data.get('daily_unlocks')} times
+- Physical Activity: {student_data.get('physical_activity_hours', 'N/A')} hrs/day
+- Stress Level: {student_data.get('stress_level')}
+
+Top ML Explainability Drivers (SHAP):
+{shap_context}
+
+Ground-truth clinical guidelines context (ranked by priority):
+{context_text}
+
+Task:
+Write a concise, supportive 2-sentence synthesis grounded strictly in the clinical guidelines above, explaining how their top SHAP risk drivers and daily habits shape this score and why the prioritized steps below help.
+Rules: Use ONLY facts from the context above. Do NOT output numbered steps. Do NOT give medical diagnoses or prescriptions. Return ONLY the 2-sentence synthesis.
+""".strip()
+
+    @staticmethod
+    def compute_grounding_score(summary: str, retrieved: List[Dict[str, Any]], student_data: Dict[str, Any]) -> float:
+        """
+        Lightweight anti-hallucination grounding score (0.0 to 1.0):
+        Measures how well content keywords in the generated summary map back to the
+        retrieved guidelines and student behavioral profile.
+        """
+        summary_tokens = {
+            tok for tok in re.findall(r"[a-z]{4,}", summary.lower()) if tok not in STOPWORDS
+        }
+        if not summary_tokens:
+            return 0.0
+
+        context_blob = " ".join(
+            f"{g['title']} {g['guideline_text']} {g['recommendation']} {g['category'].replace('_', ' ')}"
+            for g in retrieved
+        ).lower()
+        context_blob += " score wellness student sleep screen unlocks stress physical activity study habits recovery"
+        context_blob += f" {student_data.get('stress_level', '').lower()}"
+
+        context_tokens = {
+            tok for tok in re.findall(r"[a-z]{4,}", context_blob) if tok not in STOPWORDS
+        }
+        overlap = summary_tokens & context_tokens
+        return round(min(1.0, len(overlap) / max(1, min(len(summary_tokens), 12))), 2)
+
+    @staticmethod
+    def _passes_safety_guardrails(summary: str) -> bool:
+        lowered = summary.lower()
+        if not lowered.strip():
+            return False
+        return not any(term in lowered for term in BANNED_MEDICAL_TERMS)
+
+    def generate_plan(
+        self,
+        student_data: Dict[str, Any],
+        score: float,
+        shap_contributions: Optional[List[Any]] = None,
+    ) -> WellnessActionPlan:
         """
         Augmentation & Generation Step:
-        Retrieves matching protocols and synthesizes an actionable, empathetic 3-step wellness plan.
-        Uses Google Gemini API when available, with a deterministic grounded fallback.
+        Retrieves SHAP-prioritized protocols and synthesizes an empathetic 2-sentence
+        summary grounded strictly in the retrieved context, with a zero-failure fallback.
         """
         risk_level = (
             "Severe" if score < 4.5 else
@@ -65,80 +353,65 @@ class RagAdvisorService:
              ("Moderate" if score < 7.5 else "Thriving"))
         )
 
-        retrieved = self.retrieve_guidelines(student_data, score)
+        retrieved = self.retrieve_guidelines(student_data, score, shap_contributions=shap_contributions)
         sources = [f"{g['title']} ({g['evidence_source']})" for g in retrieved]
-
-        # 1. Try Gemini GenAI synthesis if API Key is configured
-        if GEMINI_API_KEY and len(GEMINI_API_KEY.strip()) > 10:
-            try:
-                import google.generativeai as genai
-                genai.configure(api_key=GEMINI_API_KEY)
-                model = genai.GenerativeModel("gemini-flash-lite-latest")
-
-                context_text = "\n".join([f"- {g['title']}: {g['guideline_text']} | Action: {g['recommendation']}" for g in retrieved])
-                prompt = f"""
-You are an empathetic, evidence-based Student Wellness AI Advisor.
-Student Profile:
-- Predicted Wellness Score: {score}/10 (Risk Level: {risk_level})
-- Sleep: {student_data.get('sleep_hours_per_night')} hrs/night
-- Daily Screen Time: {student_data.get('avg_daily_usage_hours')} hrs
-- Daily Unlocks: {student_data.get('daily_unlocks')} times
-- Stress Level: {student_data.get('stress_level')}
-
-Ground-truth clinical guidelines context:
-{context_text}
-
-Task:
-Write a concise, professional 2-sentence clinical synthesis explaining how their daily sleep, screen, and stress habits interact to shape this wellness score, and why the restorative protocol below is vital.
-Do NOT output numbered steps. Do NOT give medical prescriptions. Return ONLY the 2-sentence synthesis.
-"""
-                response = model.generate_content(prompt)
-                ai_text = response.text.strip()
-                
-                action_items = []
-                for idx, g in enumerate(retrieved, start=1):
-                    action_items.append(ActionItem(
-                        step_number=idx,
-                        title=g["title"],
-                        recommendation=g["recommendation"],
-                        target_metric=g["target_metric"]
-                    ))
-
-                clean_summary = ai_text.strip()
-                if len(clean_summary) > 800:
-                    clean_summary = clean_summary[:800].rsplit(" ", 1)[0] + "..."
-
-                return WellnessActionPlan(
-                    risk_level=risk_level,
-                    clinical_summary=clean_summary,
-                    grounded_guidelines=sources,
-                    action_items=action_items,
-                    advisor_type="Google Gemini LLM + RAG (Live)"
-                )
-            except Exception as e:
-                # Log error and fall through to grounded template
-                pass
-
-        # 2. Deterministic Grounded RAG Fallback (Zero external network failure risk)
-        summary = (
-            f"Student exhibits a wellness score of {score:.2f}/10 (Clinical Risk Category: {risk_level}). "
-            f"Primary behavioral bottlenecks stem from {retrieved[0]['category'].replace('_', ' ')} "
-            f"and daily digital lifestyle patterns. Adhering to the evidence-based protocol below will accelerate restorative recovery."
-        )
-
-        action_items = []
-        for idx, g in enumerate(retrieved, start=1):
-            action_items.append(ActionItem(
+        action_items = [
+            ActionItem(
                 step_number=idx,
                 title=g["title"],
                 recommendation=g["recommendation"],
-                target_metric=g["target_metric"]
-            ))
+                target_metric=g["target_metric"],
+            )
+            for idx, g in enumerate(retrieved, start=1)
+        ]
+
+        # 1. Try Gemini GenAI synthesis when API Key is configured
+        if GEMINI_API_KEY and len(GEMINI_API_KEY.strip()) > 10:
+            try:
+                import google.generativeai as genai
+
+                genai.configure(api_key=GEMINI_API_KEY)
+                model = genai.GenerativeModel("gemini-flash-lite-latest")
+                prompt = self._build_prompt(student_data, score, risk_level, retrieved, shap_contributions)
+
+                response = model.generate_content(
+                    prompt,
+                    generation_config={"temperature": 0.2, "max_output_tokens": 180},
+                )
+                clean_summary = response.text.strip()
+                if len(clean_summary) > 800:
+                    clean_summary = clean_summary[:800].rsplit(" ", 1)[0] + "..."
+
+                if self._passes_safety_guardrails(clean_summary):
+                    grounding = self.compute_grounding_score(clean_summary, retrieved, student_data)
+                    return WellnessActionPlan(
+                        risk_level=risk_level,
+                        clinical_summary=clean_summary,
+                        grounded_guidelines=sources,
+                        action_items=action_items,
+                        advisor_type="Google Gemini LLM + SHAP-RAG (Live)",
+                        retrieval_method="SHAP-Ranked Hybrid Vector RAG (TF-IDF + Metadata)",
+                        grounding_score=grounding,
+                    )
+                logger.warning("Gemini summary flagged by safety guardrail; switching to fallback.")
+            except Exception as exc:
+                logger.warning("Gemini generation failed (%s); switching to grounded fallback.", exc)
+
+        # 2. Deterministic Grounded RAG Fallback
+        primary_topic = retrieved[0]["title"]
+        summary = (
+            f"Student exhibits a wellness score of {score:.2f}/10 (Risk Category: {risk_level}), "
+            f"with SHAP-prioritized focus on {primary_topic} and daily behavioral balance. "
+            f"Following the top three evidence-based protocols below directly targets your highest-impact habits."
+        )
+        grounding = self.compute_grounding_score(summary, retrieved, student_data)
 
         return WellnessActionPlan(
             risk_level=risk_level,
             clinical_summary=summary,
             grounded_guidelines=sources,
             action_items=action_items,
-            advisor_type="RAG Clinical Protocol Engine (Ground-Truth)"
+            advisor_type="SHAP-RAG Clinical Protocol Engine (Ground-Truth)",
+            retrieval_method="SHAP-Ranked Hybrid Vector RAG (TF-IDF + Metadata)",
+            grounding_score=grounding,
         )

@@ -40,3 +40,7 @@ wheels/
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Local revision / interview notes (do not push)
+Claude outputs/
+claude_documentation/

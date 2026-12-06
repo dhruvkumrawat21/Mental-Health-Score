@@ -2,8 +2,10 @@ import pytest
 import pandas as pd
 import joblib
 from core.config import MODEL_PATH
+from models.schemas import FeatureContribution
 from services.shap_explainer import ShapExplainerService
 from services.rag_advisor import RagAdvisorService
+from services.rag_evaluator import evaluate_rag_pipeline
 
 @pytest.fixture
 def model():
@@ -55,3 +57,41 @@ def test_rag_guidelines_retrieval():
     assert plan.risk_level in ["Severe", "High"]
     assert len(plan.action_items) == 3
     assert any("Sleep" in item.title or "Sleep" in item.target_metric for item in plan.action_items)
+    assert plan.grounding_score is not None and plan.grounding_score > 0.0
+
+def test_shap_driven_rag_ranking():
+    """Verify top negative SHAP driver is ranked Step #1 in retrieved RAG plan."""
+    advisor = RagAdvisorService()
+    student = {
+        'sleep_hours_per_night': 5.0,
+        'daily_unlocks': 95,
+        'avg_daily_usage_hours': 8.0,
+        'physical_activity_hours': 0.2,
+        'stress_level': 'Very High'
+    }
+    shap_contribs = [
+        FeatureContribution(
+            feature='Avg_Daily_Usage_Hours',
+            impact_points=-1.20,
+            direction='negative',
+            insight='High screen time reduced wellness.'
+        ),
+        FeatureContribution(
+            feature='Sleep_Hours_Per_Night',
+            impact_points=-0.15,
+            direction='negative',
+            insight='Low sleep reduced wellness.'
+        ),
+    ]
+    plan = advisor.generate_plan(student, score=4.9, shap_contributions=shap_contribs)
+    assert plan.action_items[0].target_metric == 'Avg_Daily_Usage_Hours'
+    assert advisor._passes_safety_guardrails(plan.clinical_summary)
+
+def test_rag_evaluation_pipeline():
+    """Verify automated RAG Triad evaluation passes retrieval, grounding, and safety benchmarks."""
+    report = evaluate_rag_pipeline(use_llm_judge=False)
+    assert report["total_cases"] >= 5
+    assert report["retrieval_hit_at_3"] >= 0.8
+    assert report["shap_alignment_rate"] >= 0.8
+    assert report["safety_pass_rate"] == 1.0
+    assert report["avg_grounding_score"] >= 0.5

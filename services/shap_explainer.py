@@ -28,7 +28,7 @@ class ShapExplainerService:
                 ['Skewed_Pipeline__Study_Hours'] +
                 [f'Plain_Numeric__{c}' for c in ['Age', 'Avg_Daily_Usage_Hours', 'Daily_Unlocks', 'Physical_Activity_Hours', 'Sleep_Hours_Per_Night']] +
                 ['Ordinal__Stress_Level'] +
-                [f'Normal__{i}' for i in range(25)]
+                [f'Normal__{i}' for i in range(31)]
             )
 
     def explain_instance(self, input_df: pd.DataFrame) -> List[FeatureContribution]:

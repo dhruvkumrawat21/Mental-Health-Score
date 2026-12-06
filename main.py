@@ -26,9 +26,9 @@ from services.rag_advisor import RagAdvisorService
 # Initialize Database Tables
 init_db()
 
-# Load Core AI Services (Separation of Concerns)
-model = joblib.load(MODEL_PATH)
+# Load Core AI Services (Separation of Concerns, single model load)
 shap_service = ShapExplainerService(model_path=MODEL_PATH)
+model = shap_service.pipeline
 rag_service = RagAdvisorService()
 
 top_countries = ['Other', 'India', 'USA', 'Canada', 'Australia', 'UK', 'Germany', 'Mexico', 'Turkey', 'France']
@@ -166,7 +166,7 @@ def predict_and_diagnose(request: Request, data: StudentData, db: Session = Depe
     # 2. Explainable AI: SHAP Feature Attribution
     feature_contributions = shap_service.explain_instance(input_df)
 
-    # 3. Ground-Truth RAG & GenAI Wellness Advisor
+    # 3. Ground-Truth SHAP-Ranked RAG & GenAI Wellness Advisor
     student_dict = {
         'age': data.age,
         'sleep_hours_per_night': data.sleep_hours_per_night,
@@ -176,7 +176,11 @@ def predict_and_diagnose(request: Request, data: StudentData, db: Session = Depe
         'study_hours': data.study_hours,
         'stress_level': data.stress_level
     }
-    action_plan = rag_service.generate_plan(student_dict, score=bounded_score)
+    action_plan = rag_service.generate_plan(
+        student_dict,
+        score=bounded_score,
+        shap_contributions=feature_contributions
+    )
 
     # 4. Relational Persistence with B-Tree Indexing
     record = AssessmentRecord(
