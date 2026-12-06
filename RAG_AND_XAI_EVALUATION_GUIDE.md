@@ -17,10 +17,10 @@
    - **Text Splitter:** Splits protocol text into overlapping word chunks (`chunk_size=65`, `chunk_overlap=15`) with structured metadata (`id`, `target_metric`, `rule`, `evidence_source`).
    - **Local Vector Index:** Indexes all chunks with `TfidfVectorizer(ngram_range=(1, 2), stop_words="english")` and scores queries via cosine similarity.
    - **Hybrid SHAP Re-Ranking:** Combines negative SHAP magnitude (`shap_boost`), structured threshold trigger match (`rule_hit`), and vector cosine similarity (`vector_sim`) so the student's #1 SHAP risk driver ranks **Step #1**.
-4. **Context Engineering & Low-Hallucination Generation:**
+4. **Context Engineering & Low-Hallucination JSON Personalization:**
    - Prompt injects: advisor role, student profile + score + risk band, top SHAP drivers, Top-3 retrieved guidelines with citations, and strict anti-prescription rules.
-   - Calls `gemini-flash-lite-latest` at `temperature=0.2` (max `180` output tokens, `800`-char word-boundary cap).
-   - Post-generation guardrails verify zero banned medical terms, compute a lexical `grounding_score` (`0.0–1.0`), and fall back seamlessly to a deterministic template if Gemini is unavailable or flagged.
+   - Calls `gemini-flash-lite-latest` at `temperature=0.2` (`response_mime_type="application/json"`, max `450` output tokens) to return **both** a 2-sentence `clinical_summary` and 3 tailored `step_recommendations` mapped 1-to-1 to the retrieved protocols using the student's exact numbers.
+   - Post-generation guardrails verify zero banned medical terms across the summary and all 3 steps, compute a lexical `grounding_score` (`0.0–1.0`), and fall back seamlessly to deterministic KB protocols if Gemini is unavailable or flagged.
 
 ---
 
