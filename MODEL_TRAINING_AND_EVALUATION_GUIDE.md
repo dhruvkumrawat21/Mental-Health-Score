@@ -36,7 +36,7 @@ Root Mean Squared Error (RMSE) 0.4427                0.4994                     
 
 This standalone script preprocesses the dataset, trains the regularized model, performs 5-fold cross-validation, verifies residuals, and exports the optimized pipeline to `Mental_Health_Model.pkl`.
 
-You can run this anytime in your terminal:
+You can save the code below as `retrain_model.py` and run it anytime in your terminal:
 ```bash
 python retrain_model.py
 ```

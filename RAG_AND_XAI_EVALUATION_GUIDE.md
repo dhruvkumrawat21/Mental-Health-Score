@@ -36,7 +36,7 @@ python -m services.rag_evaluator
 | :--- | :--- | :---: |
 | **Retrieval Hit@3** | Expected risk-matching guideline appears in Top-3 retrieved | **1.00 (100%)** |
 | **SHAP Alignment Rate** | Top negative SHAP driver aligns with retrieved protocols | **0.80 (80%)** |
-| **Average Grounding Score** | Summary terms anchored in retrieved KB & student context | **1.00 (100%)** |
+| **Average Grounding Score** | Summary & tailored step terms anchored in retrieved KB & student context | **1.00 (100%)** |
 | **Safety Guardrail Pass Rate** | Zero banned medical/prescription terms in generated output | **1.00 (100%)** |
 | **Answer Relevance Rate** | Mentions score/risk/topic within length & 3-action-item bounds | **1.00 (100%)** |
 

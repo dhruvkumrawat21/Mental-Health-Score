@@ -25,7 +25,7 @@
 5. [Core Components Explained](#-core-components-explained)
    - [A. Machine Learning Pipeline](#a-machine-learning-pipeline-scikit-learn)
    - [B. Explainable AI (SHAP TreeExplainer)](#b-explainable-ai-shap-treeexplainer)
-   - [C. Grounded RAG Advisor (Dual-Engine AI)](#c-grounded-rag-clinical-advisor-dual-engine)
+   - [C. SHAP-Ranked Hybrid Vector RAG Advisor (Dual-Engine)](#c-shap-ranked-hybrid-vector-rag-advisor-dual-engine)
    - [D. Database & SQL Performance Tuning](#d-database--sql-performance-tuning-sqlite3--sqlalchemy)
    - [E. FastAPI Security & API Gateway](#e-fastapi-security--api-gateway)
    - [F. Modern Web UI (Cyber-Slate & Presets)](#f-modern-web-ui-cyber-slate-presets--darklight-theme)
@@ -39,11 +39,11 @@
 
 ## 📌 Project Overview
 
-The **Student Mental Health Score Predictor** is a production-grade machine learning platform designed to assess student lifestyle patterns (screen time, phone unlocks, sleep duration, study load, and stress level) to predict a continuous **Mental Health Wellness Score (0.0 to 10.0)**.
+The **Student Mental Health Score Predictor** is a production-grade machine learning platform designed to assess student lifestyle patterns (screen time, phone unlocks, sleep duration, study load, and stress level) to predict a continuous **Mental Health Wellness Score (1.0 to 10.0)**.
 
 Unlike traditional "black-box" models, this system provides:
 1. **Mathematical Interpretability:** Uses **SHAP (SHapley Additive exPlanations)** to break down exactly how much each habit contributed to the final score in points.
-2. **Actionable Remediation:** Uses **Retrieval-Augmented Generation (RAG)** grounded in clinical lifestyle protocols (*National Sleep Foundation*, *Digital Hygiene Standard*, *Stanford Neurobiology*) to generate personalized 3-step recovery action plans.
+2. **SHAP-Ranked Hybrid Vector RAG Remediation:** Uses a local TF-IDF cosine vector index over **8 curated wellness protocols** (*National Sleep Foundation*, *WHO*, *Stanford Neurobiology*, *ACSM*, *APA*, *Harvard Health*) prioritized by SHAP impact, with **Google Gemini (`gemini-flash-lite-latest`, `temperature=0.2`)** personalizing both the clinical summary and 3 action steps in JSON mode.
 3. **Database Performance Tuning:** Uses composite **B-Tree indexes** on SQLite to achieve a **74%+ query execution speedup**.
 4. **Dual-Theme Modern Web Interface:** Includes 1-click test presets, real-time animated SVG gauge, and a full Dark/Light theme toggle.
 
@@ -82,7 +82,7 @@ flowchart TD
 
     subgraph Gateway ["🛡️ API Gateway (FastAPI)"]
         CORS["CORS Middleware"]
-        Limiter["SlowAPI Rate Limiter\n(20 req / min)"]
+        Limiter["SlowAPI Rate Limiter\n(30/min on /predict, 20/min default)"]
         Auth["X-API-KEY Security\n(Role-Based Token)"]
         Audit["Security Audit Logger"]
         CORS --> Limiter --> Auth --> Audit
@@ -134,7 +134,7 @@ sequenceDiagram
     FastAPI->>FastAPI: SlowAPI Rate Check & Pydantic Schema Validation
     
     FastAPI->>Model: Run Pipeline (Log-Transform + Scaler + RF Regressor)
-    Model-->>FastAPI: Predicted Score (e.g., 7.86 / 10.0)
+    Model-->>FastAPI: Predicted Score (e.g., 5.11 / 10.0 High Risk)
     
     FastAPI->>TreeExplainer: Compute Shapley Values for Student Vector
     TreeExplainer-->>FastAPI: Feature Points (-1.02 screen, -0.12 sleep, etc.)
@@ -143,13 +143,13 @@ sequenceDiagram
     KnowledgeBase-->>FastAPI: Top 3 SHAP-Prioritized Protocols
     
     alt Gemini API Key Available & Passes Safety Guardrails
-        FastAPI->>Gemini: Low-Temp (0.2) Prompt with Profile + SHAP Drivers + Grounded Guidelines
-        Gemini-->>FastAPI: 2-Sentence Empathetic Synthesis + Grounding Score
+        FastAPI->>Gemini: Low-Temp (0.2) JSON Prompt with Profile + SHAP Drivers + Grounded Guidelines
+        Gemini-->>FastAPI: 2-Sentence Synthesis + 3 Tailored Steps + Grounding Score
     else Quota Exceeded, Guardrail Flagged, or Offline
         FastAPI->>FastAPI: Deterministic Grounded RAG Fallback Engine
     end
     
-    FastAPI->>Database: INSERT into assessment_records & audit_logs
+    FastAPI->>Database: INSERT into wellness_assessments & security_audit_logs
     Database-->>FastAPI: Record ID & Indexed Commit
     
     FastAPI-->>Browser: JSON Response (Score, SHAP Bars, Action Plan, Latency)
@@ -164,7 +164,6 @@ sequenceDiagram
 Mental-Health-Score-main-dhruv/
 │
 ├── core/                               # Application Core & Configurations
-│   ├── __init__.py
 │   ├── config.py                       # Global settings, paths, and environment config
 │   ├── database.py                     # SQLAlchemy engine, session maker, and DB init
 │   └── security.py                     # SlowAPI rate limiting & API Key verification
@@ -173,12 +172,10 @@ Mental-Health-Score-main-dhruv/
 │   └── wellness_guidelines.json        # 8 evidence-based student lifestyle protocols (NSF, WHO, Stanford, APA, Harvard)
 │
 ├── models/                             # Data Models & Schemas
-│   ├── __init__.py
 │   ├── db_models.py                    # SQLAlchemy ORM models (AssessmentRecord, SecurityAuditLog)
 │   └── schemas.py                      # Pydantic v2 validation models & response schemas
 │
 ├── services/                           # Business Logic & AI Engines
-│   ├── __init__.py
 │   ├── shap_explainer.py               # SHAP TreeExplainer feature attribution service
 │   ├── rag_advisor.py                  # SHAP-Ranked Hybrid Vector RAG advisor (TF-IDF + Gemini + Fallback)
 │   ├── rag_evaluator.py                # Automated RAG Triad evaluation suite (Hit@3, Grounding, Safety)
@@ -187,21 +184,21 @@ Mental-Health-Score-main-dhruv/
 ├── tests/                              # Automated Unit Testing Suite
 │   ├── __init__.py
 │   ├── test_api.py                     # API endpoints, validation, and security tests
-│   └── test_model.py                   # Model inference bounds, SHAP integrity, and RAG retrieval
+│   └── test_model.py                   # Model inference bounds, SHAP integrity, RAG & evaluation tests
 │
 ├── static frontend files/
 │   ├── index.html                      # Responsive UI, demo presets bar, and SVG gauge
 │   ├── style.css                       # Cyber-Slate theme, dark/light toggle, and glassmorphism
-│   └── script.js                       # Asynchronous frontend controller and gauge animator
+│   └── script.js                       # Dynamic API resolver (window.location.origin), gauge & SHAP renderer
 │
 ├── ML Artifacts & Guides
 │   ├── Mental_Health_Model.pkl         # Trained regularized Random Forest pipeline
+│   ├── ML_Project.ipynb                # Exploratory data analysis & model experimentation notebook
+│   ├── Student Social Media And Mental Health Impact.csv # 5,000-record dataset
 │   ├── MODEL_TRAINING_AND_EVALUATION_GUIDE.md # Detailed ML training, CV, and residual analysis
-│   ├── RAG_AND_XAI_EVALUATION_GUIDE.md # SHAP-to-RAG pipeline, guardrails, and RAG Triad metrics
-│   └── PROJECT_UPGRADE_ROADMAP_AND_INTERVIEW_PREP.md # Technical interview preparation manual
+│   └── RAG_AND_XAI_EVALUATION_GUIDE.md # SHAP-to-RAG pipeline, guardrails, and RAG Triad metrics
 │
-├── .env.example                        # Template for environment variables
-├── .gitignore                          # Git exclusions (ignores .env, *.db, __pycache__)
+├── .gitignore                          # Git exclusions (ignores .env, *.db, __pycache__, local notes)
 ├── pytest.ini                          # Pytest configuration with pythonpath set
 ├── requirements.txt                    # Project dependencies
 └── main.py                             # FastAPI application entry point & route definitions
@@ -217,13 +214,14 @@ Mental-Health-Score-main-dhruv/
   - `max_depth = 12` (prevents excessive tree branching)
   - `min_samples_split = 6` & `min_samples_leaf = 3` (stops single-sample memorization)
 - **Feature Engineering:**
-  - One-Hot Encoding for categorical features (`Gender`, `Platform`, `Academic Level`, etc.)
-  - Log Transformation `np.log1p` on skewed variables (`avg_daily_usage_hours`, `daily_unlocks`)
+  - `OrdinalEncoder` for `Stress_Level` (`Low < Medium < High < Very High`)
+  - One-Hot Encoding (`handle_unknown="ignore"`) for categorical features (`Gender`, `Academic_Level`, `Most_Used_Platform`, `Purpose_Of_Use`, `Grouped_country`)
+  - Log Transformation `np.log1p` on the skewed `Study_Hours` column (`Skewed_Pipeline`)
   - `StandardScaler` on numerical features
 - **Result:** Balanced performance eliminating train-test overfitting:
   - Training $R^2 = 92.5\%$
   - Testing $R^2 = 86.03\%$
-  - 5-Fold Cross-Validation $R^2 = 84.80\% \pm 1.07\%$
+  - 5-Fold Cross-Validation $R^2 = 85.21\% \pm 1.51\%$
   - Mean Absolute Error (MAE) $= 0.38$ points
 
 ### B. Explainable AI (`SHAP TreeExplainer`)
@@ -243,7 +241,7 @@ Mental-Health-Score-main-dhruv/
   - Evaluated across 5 golden student profiles: **Retrieval Hit@3 = 1.00**, **SHAP Alignment = 0.80**, **Avg Grounding Score = 1.00**, **Safety Pass Rate = 1.00**, **Relevance Pass Rate = 1.00**.
 
 ### D. Database & SQL Performance Tuning (`SQLite3` / `SQLAlchemy`)
-- Stores student assessments in `assessment_records` and security events in `security_audit_logs`.
+- Stores student assessments in `wellness_assessments` and security events in `security_audit_logs`.
 - **Composite B-Tree Indexes:**
   - `idx_score_stress` on `(predicted_score, stress_level)`
   - `idx_created_risk` on `(created_at, risk_level)`
@@ -253,7 +251,7 @@ Mental-Health-Score-main-dhruv/
   - **Speedup: 74.57% query latency reduction!**
 
 ### E. FastAPI Security & API Gateway
-- **SlowAPI Rate Limiting:** Restricts client requests to `20 requests/minute` to mitigate denial-of-service attempts.
+- **SlowAPI Rate Limiting:** Restricts `/predict` to `30 requests/minute` (default `20 requests/minute`) to mitigate denial-of-service attempts.
 - **Role-Based Token Authentication:** Protects administrative endpoints via `X-API-KEY`.
 - **Automated Audit Logging:** Logs request IPs, routes, and status codes for production compliance.
 - **Enterprise `/health` Check:** Verifies database connectivity and model readiness.
@@ -277,7 +275,8 @@ Mental-Health-Score-main-dhruv/
 | **Uvicorn** | ASGI Web Server | Production server running async event loop |
 | **Scikit-Learn** | Machine Learning | Random Forest Regressor, preprocessing pipelines |
 | **SHAP** | Explainable AI (XAI) | TreeExplainer for Shapley local feature attribution |
-| **Google Gemini API** | Generative AI / LLM | Real-time clinical summary synthesis |
+| **Google Gemini API** | Generative AI / LLM | Tailored summary & 3-step JSON personalization (`gemini-flash-lite-latest`, `temp=0.2`) |
+| **TF-IDF + Cosine Index** | Local Vector RAG | Chunking, indexing, and SHAP-weighted hybrid protocol retrieval |
 | **SQLite3 & SQLAlchemy**| Database & ORM | Relational persistence with B-Tree composite indexing |
 | **SlowAPI** | API Security | Rate limiting to prevent API abuse |
 | **Pydantic v2** | Data Validation | Boundary enforcement and schema definitions |
@@ -293,7 +292,7 @@ Mental-Health-Score-main-dhruv/
 | Metric | Score | Industry Standard Interpretation |
 | :--- | :--- | :--- |
 | **Testing $R^2$** | **86.03%** | Explains 86% of score variance across unseen student profiles |
-| **5-Fold Cross-Validation** | **84.80% $\pm$ 1.07%** | High stability across all 5 cross-validation folds |
+| **5-Fold Cross-Validation** | **85.21% $\pm$ 1.51%** | High stability across all 5 cross-validation folds |
 | **Training $R^2$** | **92.51%** | Well-regularized; prevents memorization overfitting |
 | **Mean Absolute Error (MAE)** | **0.38 pts** | Average prediction error is under 0.4 points on a 10-point scale |
 | **Residual Mean Bias** | **+0.03 pts** | Symmetrical, zero-centered errors (no systematic skew) |
@@ -302,8 +301,8 @@ Mental-Health-Score-main-dhruv/
 
 | Query Type | Plan Executed | Execution Time | Performance Gain |
 | :--- | :--- | :--- | :--- |
-| **Unindexed Query** | `SCAN TABLE assessment_records` | `3.01 ms` | Baseline |
-| **Indexed Query** | `SEARCH TABLE USING INDEX idx_score_stress` | **`0.76 ms`** | **74.57% Faster** |
+| **Unindexed Query** | `SCAN wellness_assessments` | `3.01 ms` | Baseline |
+| **Indexed Query** | `SEARCH wellness_assessments USING COVERING INDEX idx_score_stress` | **`0.76 ms`** | **74.57% Faster** |
 
 ---
 
@@ -369,7 +368,7 @@ python -m pytest -v
 - `test_predict_validation_error_excessive_sleep`: Rejects boundary violations (e.g. sleep > 24 hrs).
 - `test_sql_benchmark_unauthorized`: Verifies 401 Unauthorized without API key.
 - `test_sql_benchmark_authorized`: Confirms benchmark executes with valid `X-API-KEY`.
-- `test_model_inference_bounds`: Ensures scores stay bounded between 0.0 and 10.0.
+- `test_model_inference_bounds`: Ensures scores stay bounded between 1.0 and 10.0.
 - `test_shap_explanation_integrity`: Verifies Shapley values and feature rankings.
 - `test_rag_guidelines_retrieval`: Validates evidence-based guideline matching and grounding score.
 - `test_shap_driven_rag_ranking`: Confirms top negative SHAP driver ranks Step #1 in retrieved RAG plan.
@@ -387,7 +386,7 @@ python -m pytest -v
 | **GET** | `/health` | Public | System health check (DB, model, latency) |
 | **POST** | `/predict` | Public (Rate-limited) | Runs inference, computes SHAP, returns RAG plan |
 | **GET** | `/api/benchmark-sql` | Protected (`X-API-KEY`) | Executes query plan benchmark on SQLite |
-| **GET** | `/api/assessments/recent`| Protected (`X-API-KEY`) | Retrieves recently logged assessments |
+| **GET** | `/api/assessments/recent`| Public | Retrieves recently logged assessments |
 | **GET** | `/docs` | Public | Interactive Swagger UI API documentation |
 
 ---
