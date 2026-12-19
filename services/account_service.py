@@ -11,9 +11,12 @@ from models.db_models import (
     AssessmentRecord,
     Checkin,
     Consent,
+    EmailLog,
+    EmailPreference,
     Plan,
     PlanTask,
     User,
+    WeeklyReview,
 )
 from services.auth_service import verify_password
 
@@ -121,6 +124,19 @@ def export_user_data(db: Session, user: User) -> Dict[str, Any]:
     checkins = db.query(Checkin).filter(Checkin.user_id == user.id).all()
     approvals = db.query(Approval).filter(Approval.user_id == user.id).all()
     runs = db.query(AgentRun).filter(AgentRun.user_id == user.id).all()
+    email_pref = db.query(EmailPreference).filter(EmailPreference.user_id == user.id).first()
+    reviews = (
+        db.query(WeeklyReview)
+        .filter(WeeklyReview.user_id == user.id)
+        .order_by(WeeklyReview.created_at.desc())
+        .all()
+    )
+    email_logs = (
+        db.query(EmailLog)
+        .filter(EmailLog.user_id == user.id)
+        .order_by(EmailLog.created_at.desc())
+        .all()
+    )
     from services.agent_graph import get_thread_messages
 
     thread_id = f"user-{user.id}"
@@ -216,6 +232,45 @@ def export_user_data(db: Session, user: User) -> Dict[str, Any]:
                 "status": r.status,
             }
             for r in runs
+        ],
+        "email_preferences": (
+            {
+                "enabled": bool(email_pref.enabled),
+                "preferred_time": str(email_pref.preferred_time),
+                "quiet_start": str(email_pref.quiet_start),
+                "quiet_end": str(email_pref.quiet_end),
+                "paused_until": email_pref.paused_until.isoformat() if email_pref.paused_until else None,
+            }
+            if email_pref is not None
+            else None
+        ),
+        "weekly_reviews": [
+            {
+                "id": rv.id,
+                "plan_id": rv.plan_id,
+                "review_date": rv.review_date.isoformat() if rv.review_date else None,
+                "numbers": json.loads(str(rv.numbers_json or "{}")),
+                "finding": rv.finding,
+                "obstacle_answer": rv.obstacle_answer,
+                "proposed_plan_id": rv.proposed_plan_id,
+                "proposal_type": rv.proposal_type,
+                "reason": rv.reason,
+                "explanation": rv.explanation,
+                "status": rv.status,
+            }
+            for rv in reviews
+        ],
+        "email_history": [
+            {
+                "id": el.id,
+                "kind": el.kind,
+                "status": el.status,
+                "provider": el.provider,
+                "sent_date": el.sent_date.isoformat() if el.sent_date else None,
+                "error_code": el.error_code,
+                "created_at": el.created_at.isoformat() if el.created_at else None,
+            }
+            for el in email_logs
         ],
         "chats": chats,
     }

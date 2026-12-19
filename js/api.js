@@ -153,3 +153,41 @@ export function getCoachThread() {
 export function clearCoachThread() {
   return requestJson("/api/agent/threads/current", { method: "DELETE" });
 }
+
+export function getToday() {
+  return requestJson("/api/today", { method: "GET" });
+}
+
+export function saveCheckin(taskId, answer) {
+  return requestJson(`/api/tasks/${taskId}/checkins`, { method: "POST", body: JSON.stringify(answer) });
+}
+
+export function answerReview(reviewId, obstacle, preferredTime) {
+  return requestJson(`/api/reviews/${reviewId}/answer`, {
+    method: "POST",
+    body: JSON.stringify({ obstacle, preferred_time: preferredTime }),
+  });
+}
+
+export function askReview(planId) {
+  return requestJson(`/api/plans/${planId}/review`, { method: "POST" });
+}
+
+export function getProgress() {
+  return requestJson("/api/progress/summary", { method: "GET" });
+}
+
+export function getReminders() {
+  return requestJson("/api/reminders/preferences", { method: "GET" });
+}
+
+export function setReminders(changes) {
+  return requestJson("/api/reminders/preferences", { method: "PUT", body: JSON.stringify(changes) });
+}
+
+export function setReminderConsent(granted) {
+  return requestJson("/api/me/consents", {
+    method: "PUT",
+    body: JSON.stringify({ type: "email_reminders", granted, version: "1.0" }),
+  });
+}

@@ -3,6 +3,7 @@ import { initAuthController } from "/js/auth.js";
 import { initCoachScreen } from "/js/coach.js";
 import { countTo, renderResult } from "/js/results.js";
 import { initPlanScreen } from "/js/plan.js";
+import { initReminders } from "/js/reminders.js";
 import { createScene } from "/js/scene.js";
 
 const $ = (id) => document.getElementById(id);
@@ -296,5 +297,6 @@ $("preview-save").addEventListener("click", async () => {
   }
 });
 
+initReminders();
 paintDay();
 auth.refreshSession();

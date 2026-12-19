@@ -54,3 +54,11 @@ ALLOWED_ORIGINS = [
 
 # Simulation model: used only to compare habit changes, never for the displayed score
 SIMULATION_MODEL_PATH = os.getenv("SIMULATION_MODEL_PATH", str(BASE_DIR / "Simulation_Model.pkl"))
+
+# Background jobs and email reminders (Phase 5)
+CRON_SECRET = os.getenv("CRON_SECRET", "").strip()
+EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "local").strip().lower()
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+EMAIL_FROM = os.getenv("EMAIL_FROM", "Wellness App <onboarding@resend.dev>").strip()
+APP_BASE_URL = os.getenv("APP_BASE_URL", "http://127.0.0.1:8000").strip().rstrip("/")
+UNSUBSCRIBE_SECRET = os.getenv("UNSUBSCRIBE_SECRET", "").strip()

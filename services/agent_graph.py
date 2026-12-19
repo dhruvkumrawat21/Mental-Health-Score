@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from core.config import CHECKPOINT_DB_PATH, DATABASE_URL, GEMINI_API_KEY, GEMINI_MODEL
 from models.db_models import AgentRun, AssessmentRecord, Consent, ToolCall
 from models.schemas import StudentData
+from services.agent_tools_followup import build_followup_tools
 from services.agent_tools_goal import build_goal_tools
 from services.agent_tools_read import build_read_tools, explain_prediction, predict_wellness
 from services.goal_planner import describe_result, latest_saved_day
@@ -64,7 +65,9 @@ Rules:
 6. Never invent a score, source ID, or saved record. Cite only source_ids returned by search_guidelines in this run.
 7. When the student asks about their own habits or score, look at their saved data with get_student_history or explain_prediction before you answer.
 8. Say "students with habits like these tend to have a higher estimate", never "this will raise your score". Never describe the score as a diagnosis or claim habits cause mental health changes; describe patterns only.
-9. Never guess missing habit values. Only use values the student clearly provided."""
+9. Never guess missing habit values. Only use values the student clearly provided.
+10. Use read_progress when the student asks how their plan or week is going.
+11. Call log_checkin ONLY when the student clearly says in this message that they did, partly did, or missed a plan task."""
 
 
 class AgentState(TypedDict, total=False):
@@ -338,7 +341,7 @@ def _build_graph(
             return chat_day
         return latest_saved_day(db, user_id)
 
-    tools = build_read_tools(db, user_id) + build_goal_tools(plan_from)
+    tools = build_read_tools(db, user_id) + build_goal_tools(plan_from) + build_followup_tools(db, user_id)
     tool_map = {t.name: t for t in tools}
 
     def load_context(state: AgentState) -> Dict[str, Any]:
@@ -761,6 +764,14 @@ def _build_graph(
                 result = cache[cache_key]
                 status = "cached"
                 err_code = None
+            elif name == "log_checkin" and state.get("intent") != "checkin":
+                result = {
+                    "status": "permission_denied",
+                    "data": None,
+                    "message": "I can only log a check-in when you clearly say in this message that you did or missed a task.",
+                }
+                status = "permission_denied"
+                err_code = "intent_not_checkin"
             elif name not in tool_map:
                 result = {"status": "permission_denied", "data": None, "message": f"Tool '{name}' is not allowed."}
                 status = "permission_denied"

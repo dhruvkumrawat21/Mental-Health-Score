@@ -74,6 +74,12 @@ def register(
 
     _session, raw_token = create_user_session(db, int(user.id))  # type: ignore[arg-type]
     _set_session_cookie(response, raw_token)
+    try:
+        from services.job_service import run_due_jobs
+
+        run_due_jobs(db, user_id=int(user.id), allow_emails=False, use_gemini_wording=False)  # type: ignore[arg-type]
+    except Exception:
+        pass
     return _user_to_response(user)
 
 
@@ -95,6 +101,12 @@ def login(
 
     _session, raw_token = create_user_session(db, int(user.id))  # type: ignore[arg-type]
     _set_session_cookie(response, raw_token)
+    try:
+        from services.job_service import run_due_jobs
+
+        run_due_jobs(db, user_id=int(user.id), allow_emails=False, use_gemini_wording=False)  # type: ignore[arg-type]
+    except Exception:
+        pass
     return _user_to_response(user)
 
 
@@ -148,6 +160,13 @@ def update_consents(
         granted=payload.granted,
         version=payload.version,
     )
+    if payload.type == "email_reminders" and not payload.granted:
+        from services.email_service import cancel_pending_email_jobs, get_or_create_preferences
+
+        pref = get_or_create_preferences(db, int(user.id))  # type: ignore[arg-type]
+        pref.enabled = False  # type: ignore[assignment]
+        db.commit()
+        cancel_pending_email_jobs(db, int(user.id))  # type: ignore[arg-type]
     return ConsentResponse(
         type=str(consent.type),
         version=str(consent.version),

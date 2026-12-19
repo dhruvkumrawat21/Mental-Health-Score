@@ -18,7 +18,9 @@ from models.schemas import HealthResponse, PredictionResponse, StudentData
 from routes.agent import router as agent_router
 from routes.assessments import router as assessments_router
 from routes.auth import router as auth_router
+from routes.followup import router as followup_router
 from routes.plans import router as plans_router
+from routes.reminders import router as reminders_router
 from services.agent_graph import mark_unfinished_runs_failed
 from services.assessment_service import model, run_and_save_assessment
 from services.auth_service import ensure_demo_user
@@ -77,6 +79,8 @@ async def audit_logging_middleware(request: Request, call_next):
 app.include_router(auth_router)
 app.include_router(agent_router)
 app.include_router(plans_router)
+app.include_router(followup_router)
+app.include_router(reminders_router)
 
 
 _NO_CACHE = {"Cache-Control": "no-cache"}

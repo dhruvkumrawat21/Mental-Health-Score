@@ -290,6 +290,19 @@ Retrain it with `python train_simulation_model.py --output Simulation_Model.pkl`
 
 ---
 
+### H. Daily Check-ins, Reviews & Reminders
+
+- **Daily answers:** Done, Partly or Missed for each task, with a forgotten day open for 7 days. Dates follow the student's own time zone.
+- **Three missed days in a row:** the app asks one question, "What got in the way?", and suggests one change that fits the reason. Python chooses the change. Gemini only words it.
+- **Weekly review:** runs from `POST /internal/jobs/run-due` with a secret header, or when the student opens the app. Each job is claimed once, so two runs make one review.
+- **Every change needs approval.** The running plan stays active until the student accepts a new version.
+- **Honest numbers:** days without an answer are shown as "not answered". They are never counted as missed, and paused days are left out.
+- **Email is off by default.** At most one a day, outside quiet hours, with no score, habit or plan details.
+
+See a run with `python scripts/demo_followup.py`.
+
+---
+
 ## 🛠️ Tools & Technologies Used
 
 | Tool / Technology | Category | Purpose in Project |

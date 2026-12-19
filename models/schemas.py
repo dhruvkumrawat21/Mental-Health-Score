@@ -83,7 +83,7 @@ class UserResponse(BaseModel):
 
 
 class ConsentUpdateRequest(BaseModel):
-    type    : Literal["ai_processing", "reminders"]
+    type    : Literal["ai_processing", "reminders", "email_reminders"]
     granted : bool
     version : str = Field(default="1.0", min_length=1, max_length=20)
 

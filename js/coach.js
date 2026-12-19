@@ -1,4 +1,5 @@
 // The Coach: a conversation on the left, the same living ring on the right.
+import { supportCard } from "/js/support.js";
 import { optionCards, planCard, showDay } from "/js/plan.js";
 import { cancelCoachRun, clearCoachThread, getCoachRun, getCoachThread, sendCoachMessage, submitSavedAssessment } from "/js/api.js";
 
@@ -21,6 +22,8 @@ const TOOLS = {
   compare_progress: "Compared your earlier and latest days",
   simulate_habit_change: "Tested a change to your habits",
   find_goal_options: "Looked for ways to reach your goal",
+  read_progress: "Looked at how your plan is going",
+  log_checkin: "Saved your check-in",
   create_plan_draft: "Drafted a plan for you to check",
 };
 const HABITS = [
@@ -38,7 +41,6 @@ const HABITS = [
   ["purpose_of_use", "Mostly for"],
 ];
 const CITE = /[[(]*(?:sources?:\s*)?\b((?:SLEEP|SCREEN|SOCIAL|PHYS|STRESS|STUDY|RESILIENCE|SUPPORT)_\d{2})\b[\])]*/gi;
-const CALLS = [["14416", "Tele-MANAS 14416"], ["18008914416", "Tele-MANAS 1-800-891-4416"], ["112", "Emergency 112"]];
 
 // Small, safe text formatter: paragraphs, bullets, bold and numbered sources. Never uses innerHTML.
 function inline(node, text, refs) {
@@ -215,15 +217,7 @@ export function initCoachScreen({ auth, scene, currentView, formOptions, onSaved
   }
 
   function support(reply) {
-    const box = el("section", "support");
-    box.append(prose(reply, []));
-    const row = box.appendChild(el("div", "support-calls"));
-    for (const [tel, label] of CALLS) {
-      const a = el("a", "btn-primary", label);
-      a.href = `tel:${tel}`;
-      row.append(a);
-    }
-    put(box);
+    const box = put(supportCard(reply));
     startAt(box);
   }
 

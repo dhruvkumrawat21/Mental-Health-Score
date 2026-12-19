@@ -1,21 +1,22 @@
 // Goals and plans. The option cards and the plan card are used here and inside the coach chat.
-import { decidePlan, draftPlan, findGoalOptions, getCurrentPlans, getLatestDay, pausePlan } from "/js/api.js";
+import { decidePlan, draftPlan, findGoalOptions, getLatestDay, getToday } from "/js/api.js";
+import { todayView } from "/js/today.js";
 
 const $ = (id) => document.getElementById(id);
-const el = (tag, cls, text) => {
+export const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
   if (text != null) n.textContent = text;
   return n;
 };
-const button = (cls, text, onClick) => {
+export const button = (cls, text, onClick) => {
   const b = el("button", cls, text);
   b.type = "button";
   b.addEventListener("click", onClick);
   return b;
 };
 
-const HABIT = {
+export const HABIT = {
   sleep_hours_per_night: { key: "sleep", name: "Sleep", step: 0.25 },
   avg_daily_usage_hours: { key: "screen", name: "Screen time", step: 0.25 },
   daily_unlocks: { key: "unlocks", name: "Phone unlocks", step: 1 },
@@ -23,13 +24,13 @@ const HABIT = {
 };
 const STRESS = { Low: 0, Medium: 0.3, High: 0.65, "Very High": 1 };
 
-function amount(habit, value) {
+export function amount(habit, value) {
   if (habit === "daily_unlocks") return `${Math.round(value)}`;
   const minutes = Math.round(value * 60);
   if (minutes < 60) return `${minutes}m`;
   return minutes % 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes / 60}h`;
 }
-const shortDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+export const shortDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
 // The ring on the right always shows the day being talked about
 export function showDay(scene, habits, score, caption) {
@@ -95,7 +96,7 @@ export function optionCards(goal, { scene, onPick }) {
 }
 
 // One plan. While it waits, every task can be made smaller, given a time, or removed.
-export function planCard(plan, { onDecided }) {
+export function planCard(plan, { onDecided, yes: yesText = "Start this plan", no: noText = "Not now" }) {
   const waiting = plan.status === "pending_approval";
   const card = el("section", "plan");
   const list = el("ol", "plan-tasks");
@@ -181,8 +182,8 @@ export function planCard(plan, { onDecided }) {
       }
     };
     const actions = el("div", "plan-actions");
-    const yes = button("btn-primary", "Start this plan", () => decide("approve", yes, "Starting"));
-    const no = button("btn-ghost", "Not now", () => decide("reject", no, "Closing"));
+    const yes = button("btn-primary", yesText, () => decide("approve", yes, "Starting"));
+    const no = button("btn-ghost", noText, () => decide("reject", no, "Closing"));
     actions.append(yes, no);
     card.append(actions, status);
   }
@@ -273,41 +274,36 @@ export function initPlanScreen({ auth, scene, show, currentView }) {
     paint(
       "Your first week",
       lede("Nothing starts until you say so. Make a step smaller, set a time, or remove one."),
-      planCard(plan, { onDecided: (p, message) => (p.status === "active" ? runningPlan(p, true) : goalForm(message)) }),
+      planCard(plan, { onDecided: (p, message) => (p.status === "active" ? load("Your plan has started. Come back each day and tell me how it went.") : goalForm(message)) }),
     );
   }
 
-  function runningPlan(plan, justStarted) {
-    planDay(plan);
-    const paused = plan.status === "paused";
-    const dates = plan.start_date ? `${shortDate(plan.start_date)} to ${shortDate(plan.end_date)}` : "";
-    const text = paused ? "Paused. Your steps are kept for when you come back." : `${justStarted ? "Started. " : ""}${dates}. Small and steady beats perfect.`;
-    const actions = el("div", "plan-actions");
-    const pause = button("btn-ghost", paused ? "Continue this plan" : "Pause", async () => {
-      pause.disabled = true;
-      try { runningPlan(await pausePlan(plan.id, !paused)); } catch (err) { pause.disabled = false; actions.after(el("p", "problem", err.message)); }
-    });
-    actions.append(pause, button("btn-ghost", "Pick a new goal", () => goalForm("Your current plan keeps running until you start a new one.")));
-    paint(paused ? "Your plan is paused" : "This week", lede(text), planCard(plan, {}), actions);
-  }
-
-  async function load() {
+  async function load(message) {
     const { user } = auth.getState();
     const ask = ++loading;
     if (!user) {
       scene.setScore(null);
       return paint("Plan your week", note("Sign in to pick a goal and keep a plan.", "Sign in", () => $("open-auth-btn").click()));
     }
-    paint("Plan your week", lede("Opening your plan"));
+    if (typeof message !== "string") paint("Plan your week", lede("Opening your plan"));
     try {
       const [latest, plans] = await Promise.all([
         getLatestDay().catch((err) => { if (err.status === 404) return null; throw err; }),
-        getCurrentPlans(),
+        getToday(),
       ]);
       if (ask !== loading || !onPlan()) return;
       day = latest;
-      if (plans.waiting) waitingPlan(plans.waiting);
-      else if (plans.active) runningPlan(plans.active);
+      if (plans.active_plan) {
+        const paused = plans.active_plan.status === "paused";
+        const view = todayView(plans, {
+          scene,
+          message: typeof message === "string" ? message : "",
+          reload: (text) => load(text || ""),
+          newGoal: () => goalForm("Your current plan keeps running until you start a new one."),
+        });
+        const next = plans.next_review_date;
+        paint(paused ? "Your plan is paused" : "How did it go?", lede(paused ? "Your steps are kept for when you come back. Paused days don't count." : `We look at your week together on ${shortDate(next)}.`), view);
+      } else if (plans.waiting_plan) waitingPlan(plans.waiting_plan);
       else if (!day) paint("Plan your week", note("First save an estimate of an ordinary day. Your plan starts from there.", "Go to My day", () => show("build")));
       else goalForm();
     } catch (err) {

@@ -105,9 +105,11 @@ class Plan(Base):
     version         = Column(Integer, nullable=False, default=1)
     goal_json       = Column(Text, nullable=False)
     status          = Column(String(30), nullable=False, default="draft", index=True)
-    start_date      = Column(Date, nullable=True)
-    end_date        = Column(Date, nullable=True)
-    reason          = Column(String(500), nullable=True)
+    start_date        = Column(Date, nullable=True)
+    end_date          = Column(Date, nullable=True)
+    paused_at_date    = Column(Date, nullable=True)
+    paused_dates_json = Column(Text, nullable=True)
+    reason            = Column(String(500), nullable=True)
     idempotency_key = Column(String(100), unique=True, nullable=True)
     created_at      = Column(DateTime, default=_utc_now, nullable=False)
 
@@ -201,16 +203,71 @@ class ScheduledJob(Base):
 
     id              = Column(Integer, primary_key=True, index=True, autoincrement=True)
     user_id         = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id         = Column(Integer, ForeignKey("plans.id", ondelete="CASCADE"), nullable=True, index=True)
     type            = Column(String(50), nullable=False)
     due_at          = Column(DateTime, nullable=False, index=True)
     status          = Column(String(30), nullable=False, default="pending", index=True)
     idempotency_key = Column(String(150), unique=True, nullable=False)
     attempts        = Column(Integer, nullable=False, default=0)
+    claimed_at      = Column(DateTime, nullable=True)
+    completed_at    = Column(DateTime, nullable=True)
+    last_error      = Column(String(255), nullable=True)
+    payload_json    = Column(Text, nullable=True)
     created_at      = Column(DateTime, default=_utc_now, nullable=False)
 
     __table_args__ = (
         Index("idx_jobs_user_due_status", "user_id", "due_at", "status"),
     )
+
+
+class WeeklyReview(Base):
+    __tablename__ = "weekly_reviews"
+
+    id               = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id          = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan_id          = Column(Integer, ForeignKey("plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id           = Column(Integer, ForeignKey("scheduled_jobs.id", ondelete="SET NULL"), nullable=True, unique=True)
+    review_date      = Column(Date, nullable=False, index=True)
+    numbers_json     = Column(Text, nullable=False)
+    finding          = Column(String(100), nullable=False)
+    question_json    = Column(Text, nullable=True)
+    obstacle_answer  = Column(String(100), nullable=True)
+    answered_at      = Column(DateTime, nullable=True)
+    proposed_plan_id = Column(Integer, ForeignKey("plans.id", ondelete="SET NULL"), nullable=True)
+    proposal_type    = Column(String(50), nullable=False)
+    reason           = Column(String(500), nullable=True)
+    explanation      = Column(Text, nullable=True)
+    status           = Column(String(30), nullable=False, default="completed", index=True)
+    created_at       = Column(DateTime, default=_utc_now, nullable=False)
+
+
+class EmailPreference(Base):
+    __tablename__ = "email_preferences"
+
+    id             = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id        = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    enabled        = Column(Boolean, nullable=False, default=False)
+    preferred_time = Column(String(5), nullable=False, default="09:00")
+    quiet_start    = Column(String(5), nullable=False, default="22:00")
+    quiet_end      = Column(String(5), nullable=False, default="08:00")
+    paused_until   = Column(Date, nullable=True)
+    updated_at     = Column(DateTime, default=_utc_now, nullable=False)
+
+
+class EmailLog(Base):
+    __tablename__ = "email_logs"
+
+    id                  = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id             = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id              = Column(Integer, ForeignKey("scheduled_jobs.id", ondelete="SET NULL"), nullable=True)
+    kind                = Column(String(50), nullable=False)
+    status              = Column(String(30), nullable=False, default="pending", index=True)
+    provider            = Column(String(30), nullable=False)
+    provider_message_id = Column(String(150), nullable=True)
+    sent_date           = Column(Date, nullable=True, index=True)
+    error_code          = Column(String(100), nullable=True)
+    created_at          = Column(DateTime, default=_utc_now, nullable=False)
+    updated_at          = Column(DateTime, default=_utc_now, nullable=False)
 
 
 class SecurityAuditLog(Base):

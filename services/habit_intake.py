@@ -10,7 +10,7 @@ from core.config import GEMINI_API_KEY, GEMINI_MODEL
 
 logger = logging.getLogger(__name__)
 
-IntentType = Literal["question", "explain", "review", "goal", "assessment", "other"]
+IntentType = Literal["question", "explain", "review", "goal", "assessment", "checkin", "other"]
 
 ALLOWED_GENDERS = {"Male", "Female"}
 ALLOWED_LEVELS = {"Undergraduate", "Graduate", "High School"}
@@ -44,6 +44,7 @@ class HabitIntakeSchema(BaseModel):
             "Use 'question' for general health questions (including 'Should I sleep 8 hours?' or "
             "'Is my sleep goal of 8 hours healthy?'), 'explain' for asking why a saved score is low/high, "
             "'review' for comparing progress or adherence, 'goal' only when asking to build/reach a plan or target score, "
+            "'checkin' when the student clearly reports completing, partly doing, or missing a plan task, "
             "'assessment' when sharing personal daily habits, otherwise 'other'."
         ),
     )
@@ -127,6 +128,11 @@ def classify_intent_regex(text: str) -> IntentType:
     lowered = text.lower().strip()
     if re.search(r"\b(my\s+score|why\s+is\s+my\s+score|explain\s+my)\b", lowered):
         return "explain"
+    if re.search(
+        r"\b(i\s+(?:did|finished|completed|missed|skipped)\s+(?:my|today'?s)\b|check[\s-]?in\b|partly\s+did\b)",
+        lowered,
+    ):
+        return "checkin"
     if re.search(r"\b(better|progress|improv|compar|adherence|streak|missed)\b", lowered):
         return "review"
     if re.search(r"\bis\s+my\s+.*\bgoal\b.*\b(healthy|good|ok|okay|safe)\b", lowered):

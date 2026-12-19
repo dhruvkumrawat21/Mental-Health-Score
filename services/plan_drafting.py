@@ -8,15 +8,14 @@ Nothing here can be called by the LLM to approve a plan.
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from core.planner_config import PLAN_LENGTH_DAYS
-from models.db_models import Plan, PlanTask, User
+from models.db_models import Plan, PlanTask
 from services.approval_service import StalePlanVersionError, decide_plan
 from services.goal_planner import PLANNABLE_HABITS, PlannerError, _is_allowed, simulate_changes
 from services.plan_service import create_plan_draft, get_plan_for_user
@@ -219,12 +218,9 @@ def _apply_edits(goal: Dict[str, Any], edits: Sequence[Mapping[str, Any]]) -> Di
 
 
 def _today_for(db: Session, user_id: int):
-    user = db.get(User, user_id)
-    try:
-        zone = ZoneInfo(str(user.timezone)) if user is not None else timezone.utc
-    except (ZoneInfoNotFoundError, ValueError):
-        zone = timezone.utc
-    return datetime.now(zone).date()
+    from core.clock import student_today_for_user
+
+    return student_today_for_user(db, user_id)
 
 
 def check_decision(
@@ -302,6 +298,7 @@ def plan_to_dict(db: Session, plan: Plan) -> Dict[str, Any]:
         "id": plan.id,
         "version": plan.version,
         "status": plan.status,
+        "reason": plan.reason,
         "target_score": goal.get("target_score"),
         "current_score": goal.get("current_score"),
         "estimated_score": goal.get("estimated_score"),

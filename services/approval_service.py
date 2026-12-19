@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from core.clock import student_today_for_user
 from models.db_models import Approval, Plan, PlanTask
 from services.plan_service import NotFoundError, get_plan_for_user
 
@@ -44,6 +45,9 @@ def decide_plan(
         raise ValueError(f"Plan in status '{plan.status}' cannot be decided.")
 
     if decision in ("approved", "edited"):
+        from services.job_service import cancel_plan_jobs, schedule_weekly_review_job
+        from services.review_service import close_open_questions_for_plan
+
         # Supersede any currently active or paused plan for this student before activating the new one
         current_active = (
             db.query(Plan)
@@ -52,6 +56,12 @@ def decide_plan(
         )
         for active_plan in current_active:
             active_plan.status = "superseded"  # type: ignore[assignment]
+            # The replaced plan ends today, so later days are never counted against it
+            today = student_today_for_user(db, user_id)
+            if active_plan.start_date is not None:
+                active_plan.end_date = min(active_plan.end_date or today, today)  # type: ignore[type-var,assignment]
+            cancel_plan_jobs(db, int(active_plan.id), commit=False)  # type: ignore[arg-type]
+            close_open_questions_for_plan(db, int(active_plan.id), commit=False)  # type: ignore[arg-type]
         db.flush()
 
         if decision == "edited" and edited_tasks is not None:
@@ -72,8 +82,14 @@ def decide_plan(
                 )
 
         plan.status = "active"  # type: ignore[assignment]
+        schedule_weekly_review_job(db, user_id=user_id, plan=plan, commit=False)
     else:
+        from services.job_service import cancel_plan_jobs
+        from services.review_service import close_open_questions_for_plan
+
         plan.status = "rejected"  # type: ignore[assignment]
+        cancel_plan_jobs(db, int(plan.id), commit=False)  # type: ignore[arg-type]
+        close_open_questions_for_plan(db, int(plan.id), commit=False)  # type: ignore[arg-type]
 
     approval = Approval(
         user_id=user_id,

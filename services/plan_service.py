@@ -128,11 +128,20 @@ def get_tasks_for_plan(db: Session, user_id: int, plan_id: int) -> List[PlanTask
 
 
 def pause_or_resume_plan(db: Session, user_id: int, plan_id: int, pause: bool) -> Plan:
+    from datetime import date, timedelta
+    from core.clock import student_today_for_user
+    from services.job_service import cancel_plan_jobs, schedule_weekly_review_job
+    from services.review_service import close_open_questions_for_plan
+
     plan = get_plan_for_user(db, user_id, plan_id)
+    today = student_today_for_user(db, user_id)
     if pause:
         if plan.status != "active":
             raise ValueError("Only an active plan can be paused.")
         plan.status = "paused"  # type: ignore[assignment]
+        plan.paused_at_date = today  # type: ignore[assignment]
+        cancel_plan_jobs(db, int(plan.id), commit=False)  # type: ignore[arg-type]
+        close_open_questions_for_plan(db, int(plan.id), commit=False)  # type: ignore[arg-type]
     else:
         if plan.status != "paused":
             raise ValueError("Only a paused plan can be resumed.")
@@ -143,7 +152,24 @@ def pause_or_resume_plan(db: Session, user_id: int, plan_id: int, pause: bool) -
         )
         if existing_active is not None:
             existing_active.status = "superseded"  # type: ignore[assignment]
+            cancel_plan_jobs(db, int(existing_active.id), commit=False)  # type: ignore[arg-type]
+            close_open_questions_for_plan(db, int(existing_active.id), commit=False)  # type: ignore[arg-type]
+        paused_days_added = 0
+        if plan.paused_at_date is not None:
+            existing_paused = json.loads(str(plan.paused_dates_json or "[]"))
+            cur: date = plan.paused_at_date  # type: ignore[assignment]
+            while cur < today:
+                iso = cur.isoformat()
+                if iso not in existing_paused:
+                    existing_paused.append(iso)
+                paused_days_added += 1
+                cur += timedelta(days=1)
+            plan.paused_dates_json = json.dumps(existing_paused)  # type: ignore[assignment]
+            plan.paused_at_date = None  # type: ignore[assignment]
+        if plan.end_date is not None and paused_days_added > 0:
+            plan.end_date = plan.end_date + timedelta(days=paused_days_added)  # type: ignore[assignment]
         plan.status = "active"  # type: ignore[assignment]
+        schedule_weekly_review_job(db, user_id=user_id, plan=plan, commit=False)
 
     db.commit()
     db.refresh(plan)
