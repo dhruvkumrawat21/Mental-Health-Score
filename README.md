@@ -28,7 +28,7 @@
    - [C. SHAP-Ranked Hybrid Vector RAG Advisor (Dual-Engine)](#c-shap-ranked-hybrid-vector-rag-advisor-dual-engine)
    - [D. Database & SQL Performance Tuning](#d-database--sql-performance-tuning-sqlite3--sqlalchemy)
    - [E. FastAPI Security & API Gateway](#e-fastapi-security--api-gateway)
-   - [F. Modern Web UI (Cyber-Slate & Presets)](#f-modern-web-ui-cyber-slate-presets--darklight-theme)
+   - [F. Interactive 24-Hour Builder UI (Daylight & Night Theme)](#f-interactive-24-hour-builder-ui-daylight--night-theme)
 6. [Tools & Technologies Used](#-tools--technologies-used)
 7. [Benchmark Performance & Model Metrics](#-benchmark-performance--model-metrics)
 8. [Step-by-Step Installation & Run Guide](#-step-by-step-installation--run-guide)
@@ -45,7 +45,7 @@ Unlike traditional "black-box" models, this system provides:
 1. **Mathematical Interpretability:** Uses **SHAP (SHapley Additive exPlanations)** to break down exactly how much each habit contributed to the final score in points.
 2. **SHAP-Ranked Hybrid Vector RAG Remediation:** Uses a local TF-IDF cosine vector index over **8 curated wellness protocols** (*National Sleep Foundation*, *WHO*, *Stanford Neurobiology*, *ACSM*, *APA*, *Harvard Health*) prioritized by SHAP impact, with **Google Gemini (`gemini-3.5-flash-lite`, `temperature=0.2`)** personalizing both the wellness summary and 3 action steps in JSON mode.
 3. **Database Performance Tuning:** Uses composite **B-Tree indexes** on SQLite to achieve a **74%+ query execution speedup**.
-4. **Dual-Theme Modern Web Interface:** Includes 1-click test presets, real-time animated SVG gauge, and a full Dark/Light theme toggle.
+4. **Interactive 24-Hour Builder Web Interface:** Includes a 3-step habit builder, live 24-hour canvas ring, example profiles, and a Night/Daylight theme toggle.
 
 ---
 
@@ -74,7 +74,7 @@ The system consists of a client layer, an API security gateway, three independen
 flowchart TD
     subgraph ClientLayer ["🖥️ Client Layer (Frontend)"]
         UI["Web Dashboard\n(HTML5 / CSS3 / Vanilla JS)"]
-        Presets["1-Click Presets\n(Balanced / Burnout / Overload)"]
+        Presets["Example Profiles\n(Balanced / Burnout / Screen)"]
         Theme["Theme Controller\n(Dark / Light Mode)"]
         Presets --> UI
         Theme --> UI
@@ -119,7 +119,7 @@ Here is the exact step-by-step sequence that happens when a user clicks **"Compu
 sequenceDiagram
     autonumber
     actor User as 👤 Student / User
-    participant Browser as 🌐 Browser (script.js)
+    participant Browser as 🌐 Browser (js/main.js)
     participant FastAPI as ⚡ FastAPI (main.py)
     participant Model as 🌲 Random Forest Pipeline
     participant TreeExplainer as 🧠 SHAP Engine
@@ -153,7 +153,7 @@ sequenceDiagram
     Database-->>FastAPI: Record ID & Indexed Commit
     
     FastAPI-->>Browser: JSON Response (Score, SHAP Bars, Action Plan, Latency)
-    Browser->>User: Animate Gauge, Display SHAP Bars & Step Cards
+    Browser->>User: Render Estimate, Factor Bars & Three Steps
 ```
 
 ---
@@ -187,9 +187,9 @@ Mental-Health-Score-main-dhruv/
 │   └── test_model.py                   # Model inference bounds, SHAP integrity, RAG & evaluation tests
 │
 ├── static frontend files/
-│   ├── index.html                      # Responsive UI, demo presets bar, and SVG gauge
-│   ├── style.css                       # Cyber-Slate theme, dark/light toggle, and glassmorphism
-│   └── script.js                       # Dynamic API resolver (window.location.origin), gauge & SHAP renderer
+│   ├── index.html                      # 3-step habit builder, auth dialogs, and result view
+│   ├── style.css                       # Night/Daylight theme variables and responsive layout
+│   └── js/                             # Modular ES modules (main.js, api.js, auth.js, results.js, scene.js)
 │
 ├── ML Artifacts & Guides
 │   ├── Mental_Health_Model.pkl         # Trained regularized Random Forest pipeline
@@ -256,13 +256,10 @@ Mental-Health-Score-main-dhruv/
 - **Automated Audit Logging:** Logs request IPs, routes, and status codes for production compliance.
 - **Enterprise `/health` Check:** Verifies database connectivity and model readiness.
 
-### F. Modern Web UI (Cyber-Slate, Presets & Dark/Light Theme)
-- **Design System:** Cyber-Slate theme built with CSS variables (`--bg-base: #0B0F19`).
-- **1-Click Presets:** Instant testing buttons for demos:
-  - `🌱 Balanced Student (Low Risk)`
-  - `⚠️ Exam Burnout (High Risk)`
-  - `📱 Screen Overload (Moderate)`
-- **Dynamic Theme Switcher:** One-click toggle between Dark Cyber mode and clean Crisp Slate Light mode with local storage persistence.
+### F. Interactive 24-Hour Builder UI (Daylight & Night Theme)
+- **3-Step Habit Builder:** Walks through `You`, `Phone and study`, and `Rest` while updating a live 24-hour canvas ring.
+- **Example Profiles:** Quick-fill options (`Balanced student`, `Exam burnout`, `Screen overload`).
+- **Night & Daylight Themes:** Toggleable theme persisted in `localStorage`.
 
 ---
 
@@ -281,7 +278,7 @@ Mental-Health-Score-main-dhruv/
 | **SlowAPI** | API Security | Rate limiting to prevent API abuse |
 | **Pydantic v2** | Data Validation | Boundary enforcement and schema definitions |
 | **Pytest** | Automated Testing | Comprehensive unit and integration test suite |
-| **HTML5 / CSS3 / JS** | Frontend Interface | Responsive dashboard with SVG gauge and dark/light mode |
+| **HTML5 / CSS3 / JS** | Frontend Interface | 3-step habit builder, 24-hour canvas ring, and Night/Daylight themes |
 
 ---
 
@@ -341,21 +338,14 @@ GEMINI_API_KEY=your_gemini_api_key_here
 
 ### Step 5: Start the FastAPI Server
 ```bash
-The interface was redesigned outside this chat. index.html, style.css, js/main.js, js/results.js and js/scene.js are final. Read them, but do not restyle, rewrite or revert them.
-
-1. Delete the old root script.js and its route in main.py. Update any test that uses it.
-2. Add ui_backup/ to .gitignore.
-3. Run ruff, mypy and the full test suite once.
-4. If everything passes, make one local commit on phase-2-accounts-data. Confirm that .env, *.db files and ui_backup/ are not in it.
-
-Do not push. Do not start Phase 3. Show the real output, then stop.
+python -m uvicorn main:app --reload
 ```
 
 ### Step 6: Open the Dashboard
 Open your web browser and navigate to:
 👉 **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**
 
-Click any of the **1-Click Test Presets** (e.g. `Balanced Student` or `Exam Burnout`) and click **"Compute ML Signal & RAG Insights"**!
+Choose an example profile (e.g. `Balanced student` or `Exam burnout`) or adjust the sliders and click **"See my estimate"**!
 
 ---
 

@@ -31,8 +31,12 @@ wheels/
 
 # Database
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.db.bak
 *.sqlite3
+agent_checkpoints.db
 
 # Environment variables
 .env
