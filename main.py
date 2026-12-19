@@ -22,7 +22,7 @@ from routes.extras import router as extras_router
 from routes.followup import router as followup_router
 from routes.plans import router as plans_router
 from routes.reminders import router as reminders_router
-from services.agent_graph import mark_unfinished_runs_failed
+from services.agent_graph import mark_unfinished_runs_failed, prepare_checkpoint_tables
 from services.assessment_service import model, run_and_save_assessment
 from services.auth_service import ensure_demo_user
 from services.sql_benchmark import run_query_plan_benchmark
@@ -31,6 +31,7 @@ from services.sql_benchmark import run_query_plan_benchmark
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     run_migrations()
+    prepare_checkpoint_tables()
     with SessionLocal() as db:
         mark_unfinished_runs_failed(db)
         ensure_demo_user(db)

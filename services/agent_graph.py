@@ -135,7 +135,6 @@ def open_checkpointer() -> Iterator[Any]:
 
         pg_url = DATABASE_URL.replace("postgresql+psycopg://", "postgresql://", 1)
         with PostgresSaver.from_conn_string(pg_url) as saver:
-            saver.setup()
             yield saver
     else:
         from langgraph.checkpoint.sqlite import SqliteSaver
@@ -147,6 +146,20 @@ def open_checkpointer() -> Iterator[Any]:
             yield sqlite_saver
         finally:
             sqlite_conn.close()
+
+
+def prepare_checkpoint_tables() -> None:
+    """Creates the Postgres checkpoint tables once, at startup.
+
+    setup() builds indexes with CREATE INDEX CONCURRENTLY, which waits for every open transaction.
+    Inside a request it would wait for that same request and never finish.
+    """
+    if not DATABASE_URL.startswith("postgresql"):
+        return
+    from langgraph.checkpoint.postgres import PostgresSaver
+
+    with PostgresSaver.from_conn_string(DATABASE_URL.replace("postgresql+psycopg://", "postgresql://", 1)) as saver:
+        saver.setup()
 
 
 def delete_thread_checkpoints(thread_id: str) -> None:
