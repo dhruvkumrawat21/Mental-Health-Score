@@ -1,5 +1,6 @@
 import { submitPublicPreview, submitSavedAssessment } from "/js/api.js";
 import { initAuthController } from "/js/auth.js";
+import { initCoachScreen } from "/js/coach.js";
 import { countTo, renderResult } from "/js/results.js";
 import { createScene } from "/js/scene.js";
 
@@ -31,6 +32,7 @@ const slidesEl = $("slides");
 const slides = [...document.querySelectorAll(".slide")];
 let step = 0;
 let scored = false;
+let shown = null; // the day behind the result on screen, and whether it is saved
 
 // Theme (storage can be blocked, so never depend on it)
 function setTheme(theme, save) {
@@ -43,7 +45,18 @@ try { savedTheme = localStorage.getItem("wellness-sky"); } catch { /* default */
 setTheme(savedTheme === "light" ? "light" : "dark");
 
 const scene = createScene($("sky"), $("ring"));
-const auth = initAuthController();
+let coach;
+const auth = initAuthController((session) => {
+  paintSaveNote(session);
+  coach?.sessionChanged(session);
+});
+coach = initCoachScreen({
+  auth,
+  scene,
+  show: openView,
+  currentView: () => document.body.dataset.view,
+  formOptions: (id) => ($(id)?.tagName === "SELECT" ? [...$(id).options].map((o) => o.value).filter(Boolean) : null),
+});
 
 $("theme-toggle").addEventListener("click", () => {
   setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
@@ -161,7 +174,24 @@ function show(view) {
   $("result-view").hidden = view !== "result";
   $("error-view").hidden = view !== "error";
   $("story").hidden = view !== "result";
+  $("coach-view").hidden = view !== "coach";
+  $("nav-coach-btn").textContent = view === "coach" ? "My day" : "Coach";
   scene.refresh();
+}
+
+// Coming back from the coach: give the ring its own numbers again
+function openView(view) {
+  show(view);
+  window.scrollTo({ top: 0 });
+  if (view === "coach") return;
+  paintDay();
+  if (view === "result" && shown) {
+    scene.setScore(shown.score);
+    $("ring-number").textContent = shown.score.toFixed(1);
+    $("ring-caption").textContent = "out of 10";
+  } else {
+    scene.setScore(null);
+  }
 }
 
 const seen = new IntersectionObserver((entries) => {
@@ -185,9 +215,12 @@ form.addEventListener("submit", async (e) => {
   try {
     const wait = new Promise((r) => setTimeout(r, 900));
     const day = payload();
+    shown = null;
     const [data] = await Promise.all([(save ? submitSavedAssessment : submitPublicPreview)(day), wait]);
     for (const id of ["factors-list", "steps-list"]) $(id).classList.remove("is-seen");
-    renderResult(data, { isPreview: !save, day });
+    renderResult(data, { day });
+    shown = { day, saved: save, score: data.predicted_mental_health_score };
+    paintSaveNote(auth.getState());
     scored = true;
     show("result");
     window.scrollTo({ top: 0 });
@@ -219,6 +252,34 @@ $("edit-btn").addEventListener("click", backToBuild);
 $("error-retry-btn").addEventListener("click", backToBuild);
 $("explore-btn").addEventListener("click", () => $("story").scrollIntoView());
 $("preview-signin").addEventListener("click", () => $("open-auth-btn").click());
+
+// Runs after every result and every sign-in or sign-out
+function paintSaveNote({ user }) {
+  if (!shown) return;
+  $("saved-note").hidden = !shown.saved;
+  $("preview-note").hidden = shown.saved;
+  $("preview-text").textContent = user ? "You're signed in. Save this estimate to your account?" : "This is a preview. Sign in to save it to your account.";
+  $("preview-signin").hidden = Boolean(user);
+  $("preview-save").hidden = !user;
+}
+$("preview-save").addEventListener("click", async () => {
+  if (!shown) return;
+  if (!auth.getState().aiConsentActive && !(await auth.promptForAiConsent())) return;
+  const btn = $("preview-save");
+  btn.disabled = true;
+  btn.textContent = "Saving";
+  try {
+    const data = await submitSavedAssessment(shown.day);
+    renderResult(data, { day: shown.day });
+    shown.saved = true;
+    paintSaveNote(auth.getState());
+  } catch (err) {
+    $("preview-text").textContent = `Not saved. ${err.message}`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Save it";
+  }
+});
 
 paintDay();
 auth.refreshSession();

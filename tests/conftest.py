@@ -8,9 +8,11 @@ import pytest
 
 _TEST_DB_DIR = tempfile.mkdtemp(prefix="mw_test_")
 _TEST_DB_PATH = str(Path(_TEST_DB_DIR) / "test_wellness.db")
+_TEST_CHECKPOINT_PATH = str(Path(_TEST_DB_DIR) / "test_checkpoints.db")
 
 # Force isolated test environment before any application module is imported
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_PATH}"
+os.environ["CHECKPOINT_DB_PATH"] = _TEST_CHECKPOINT_PATH
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["APP_ENV"] = "test"
 os.environ["APP_API_KEY"] = "test-admin-key"

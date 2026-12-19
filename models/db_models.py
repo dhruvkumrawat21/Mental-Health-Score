@@ -54,6 +54,7 @@ class Consent(Base):
     withdrawn_at = Column(DateTime, nullable=True)
 
     __table_args__ = (
+        UniqueConstraint("user_id", "type", name="uq_consents_user_type"),
         Index("idx_consents_user_type", "user_id", "type"),
     )
 

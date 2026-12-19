@@ -249,6 +249,51 @@ class RagAdvisorService:
         """Returns the Top-K ranked guideline documents."""
         return [item["doc"] for item in self.retrieve_with_scores(student_data, score, shap_contributions, top_k)]
 
+    def search_by_query(
+        self,
+        query: str,
+        *,
+        topic: Optional[str] = None,
+        top_k: int = 3,
+        min_sim: float = 0.08,
+    ) -> List[Dict[str, Any]]:
+        """
+        Searches guidelines by free-text query and optional topic.
+        Returns an empty list when no passage is relevant.
+        """
+        cleaned = (query or "").strip()
+        if not cleaned:
+            return []
+
+        query_vec = self.vectorizer.transform([cleaned])
+        sims = cosine_similarity(query_vec, self.chunk_matrix)[0]
+
+        best_per_doc: Dict[str, Dict[str, Any]] = {}
+        topic_lower = topic.strip().lower() if topic else None
+        for chunk, sim_score in zip(self.chunks, sims):
+            doc = chunk["doc"]
+            if topic_lower and str(doc.get("topic", "")).lower() != topic_lower and str(doc.get("category", "")).lower() != topic_lower:
+                continue
+            sim_val = float(sim_score)
+            if sim_val < min_sim:
+                continue
+            doc_id = str(doc["id"])
+            existing = best_per_doc.get(doc_id)
+            if existing is None or sim_val > existing["match_score"]:
+                best_per_doc[doc_id] = {
+                    "source_id": doc_id,
+                    "title": doc["title"],
+                    "url": doc.get("url", ""),
+                    "publisher": doc.get("publisher", doc.get("evidence_source", "")),
+                    "passage": doc["guideline_text"],
+                    "recommendation": doc["recommendation"],
+                    "topic": doc.get("topic", doc.get("category", "")),
+                    "match_score": round(sim_val, 4),
+                }
+
+        ranked = sorted(best_per_doc.values(), key=lambda x: x["match_score"], reverse=True)
+        return ranked[:top_k]
+
     @staticmethod
     def _format_shap_context(shap_contributions: Optional[List[Any]]) -> str:
         if not shap_contributions:

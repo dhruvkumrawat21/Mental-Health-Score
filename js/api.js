@@ -5,12 +5,15 @@ const API_BASE =
 
 async function requestJson(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
+    signal: AbortSignal.timeout(45000),
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {}),
     },
     ...options,
+  }).catch(() => {
+    throw new Error("The app isn't responding. Check that it is running, then try again.");
   });
 
   const body = await res.json().catch(() => null);
@@ -87,4 +90,31 @@ export function submitPublicPreview(payload) {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function sendCoachMessage(message, habitOverrides = null, confirmPredict = false) {
+  return requestJson("/api/agent/chat", {
+    method: "POST",
+    body: JSON.stringify({
+      message,
+      habit_overrides: habitOverrides,
+      confirm_predict: confirmPredict,
+    }),
+  });
+}
+
+export function getCoachRun(runId) {
+  return requestJson(`/api/agent/runs/${runId}`, { method: "GET" });
+}
+
+export function cancelCoachRun(runId) {
+  return requestJson(`/api/agent/runs/${runId}/cancel`, { method: "POST" });
+}
+
+export function getCoachThread() {
+  return requestJson("/api/agent/threads/current", { method: "GET" });
+}
+
+export function clearCoachThread() {
+  return requestJson("/api/agent/threads/current", { method: "DELETE" });
 }

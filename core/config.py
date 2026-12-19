@@ -16,6 +16,7 @@ if _raw_db_url.startswith("postgres://"):
 elif _raw_db_url.startswith("postgresql://"):
     _raw_db_url = _raw_db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 DATABASE_URL = _raw_db_url
+CHECKPOINT_DB_PATH = os.getenv("CHECKPOINT_DB_PATH", str(BASE_DIR / "agent_checkpoints.db")).strip()
 
 # Session & demo configuration
 SESSION_COOKIE_NAME = os.getenv("SESSION_COOKIE_NAME", "wellness_session")

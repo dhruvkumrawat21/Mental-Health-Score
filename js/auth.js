@@ -195,6 +195,21 @@ export function initAuthController(onSessionChange) {
   tabSignin.addEventListener("click", () => switchAuthTab("signin"));
   tabRegister.addEventListener("click", () => switchAuthTab("register"));
 
+  // One request at a time: repeated clicks while the server is slow must not pile up
+  async function whileBusy(form, label, work) {
+    const btn = form.querySelector('[type="submit"]');
+    if (btn.disabled) return;
+    const text = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = label;
+    try {
+      await work();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = text;
+    }
+  }
+
   signinForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearAuthErrors();
@@ -210,14 +225,16 @@ export function initAuthController(onSessionChange) {
       return;
     }
 
-    try {
-      await loginAccount(email, password);
-      await refreshSession();
-      authModal.close();
-      signinForm.reset();
-    } catch (err) {
-      setText("err-signin-general", err.message || "Could not sign in.");
-    }
+    await whileBusy(signinForm, "Signing in", async () => {
+      try {
+        await loginAccount(email, password);
+        await refreshSession();
+        authModal.close();
+        signinForm.reset();
+      } catch (err) {
+        setText("err-signin-general", err.message || "Could not sign in.");
+      }
+    });
   });
 
   registerForm.addEventListener("submit", async (e) => {
@@ -241,14 +258,16 @@ export function initAuthController(onSessionChange) {
       return;
     }
 
-    try {
-      await registerAccount(email, password, detectedTz, true);
-      await refreshSession();
-      authModal.close();
-      registerForm.reset();
-    } catch (err) {
-      setText("err-reg-general", err.message || "Could not create account.");
-    }
+    await whileBusy(registerForm, "Creating account", async () => {
+      try {
+        await registerAccount(email, password, detectedTz, true);
+        await refreshSession();
+        authModal.close();
+        registerForm.reset();
+      } catch (err) {
+        setText("err-reg-general", err.message || "Could not create account.");
+      }
+    });
   });
 
   // User menu dropdown
@@ -307,6 +326,8 @@ export function initAuthController(onSessionChange) {
 
   settingsConsentCheckbox.addEventListener("change", async () => {
     const desired = settingsConsentCheckbox.checked;
+    settingsConsentCheckbox.disabled = true;
+    settingsConsentStatus.textContent = "Saving your choice...";
     try {
       const updated = await updateAiConsent(desired);
       state.aiConsentActive = Boolean(updated.active);
@@ -316,7 +337,9 @@ export function initAuthController(onSessionChange) {
       if (onSessionChange) onSessionChange({ ...state });
     } catch (err) {
       settingsConsentCheckbox.checked = state.aiConsentActive;
-      settingsConsentStatus.textContent = err.message || "Could not update consent.";
+      settingsConsentStatus.textContent = `Your choice was not saved. ${err.message || ""}`;
+    } finally {
+      settingsConsentCheckbox.disabled = false;
     }
   });
 

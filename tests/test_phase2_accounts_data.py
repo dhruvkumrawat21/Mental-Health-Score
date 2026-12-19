@@ -13,7 +13,8 @@ from sqlalchemy.schema import CreateTable
 from core.config import BASE_DIR, SESSION_COOKIE_NAME
 from core.database import SessionLocal, run_migrations
 from main import app
-from models.db_models import Plan, UserSession
+from models.db_models import Consent, Plan, UserSession
+from services.account_service import has_active_consent, update_user_consent
 from services.adherence_service import evaluate_adherence
 from services.approval_service import StalePlanVersionError, decide_plan
 from services.auth_service import hash_session_token, register_user
@@ -301,6 +302,9 @@ def test_alembic_migrations_on_empty_and_existing_db_copy(tmp_path: Path):
         shutil.copy2(src_db, copy_db)
         with sqlite3.connect(copy_db) as conn:
             before_count = conn.execute("SELECT COUNT(*) FROM wellness_assessments").fetchone()[0]
+            before_null_count = conn.execute(
+                "SELECT COUNT(*) FROM wellness_assessments WHERE user_id IS NULL"
+            ).fetchone()[0]
 
         run_migrations(f"sqlite:///{copy_db}")
 
@@ -309,8 +313,34 @@ def test_alembic_migrations_on_empty_and_existing_db_copy(tmp_path: Path):
             null_owner_count = conn.execute(
                 "SELECT COUNT(*) FROM wellness_assessments WHERE user_id IS NULL"
             ).fetchone()[0]
+            dup_consents = conn.execute(
+                "SELECT COUNT(*) FROM (SELECT user_id, type FROM consents GROUP BY user_id, type HAVING COUNT(*) > 1)"
+            ).fetchone()[0]
         assert after_count == before_count
-        assert null_owner_count == before_count
+        assert null_owner_count == before_null_count
+        assert dup_consents == 0
+
+
+def test_consent_unique_constraint_concurrent_retry_and_withdrawal():
+    with SessionLocal() as db:
+        u = register_user(db, email="consent_dup@example.com", password="StrongPass123!", is_18_plus=True)
+        uid = int(u.id)  # type: ignore[arg-type]
+
+        c1 = update_user_consent(db, user_id=uid, consent_type="ai_processing", granted=True, version="1.0")
+        c2 = update_user_consent(db, user_id=uid, consent_type="ai_processing", granted=True, version="1.1")
+        assert c1.id == c2.id
+        assert db.query(Consent).filter(Consent.user_id == uid, Consent.type == "ai_processing").count() == 1
+        assert has_active_consent(db, uid, "ai_processing") is True
+
+        # DB-level unique constraint blocks raw duplicate inserts
+        db.add(Consent(user_id=uid, type="ai_processing", version="2.0"))
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+
+        # Withdrawal leaves zero active consents
+        update_user_consent(db, user_id=uid, consent_type="ai_processing", granted=False, version="1.1")
+        assert has_active_consent(db, uid, "ai_processing") is False
 
 
 def test_postgres_boolean_defaults_and_static_no_cache():

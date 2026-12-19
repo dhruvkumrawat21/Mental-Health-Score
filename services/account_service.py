@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from models.db_models import (
@@ -66,32 +67,39 @@ def update_user_consent(
     granted: bool,
     version: str = "1.0",
 ) -> Consent:
-    consent = (
-        db.query(Consent)
-        .filter(Consent.user_id == user_id, Consent.type == consent_type)
-        .first()
-    )
     now = _utc_now()
-    if consent is None:
-        consent = Consent(
-            user_id=user_id,
-            type=consent_type,
-            version=version,
-            granted_at=now if granted else None,
-            withdrawn_at=None if granted else now,
+    for _attempt in range(2):
+        consent = (
+            db.query(Consent)
+            .filter(Consent.user_id == user_id, Consent.type == consent_type)
+            .order_by(Consent.id.desc())
+            .first()
         )
-        db.add(consent)
-    else:
-        consent.version = version  # type: ignore[assignment]
-        if granted:
-            consent.granted_at = now  # type: ignore[assignment]
-            consent.withdrawn_at = None  # type: ignore[assignment]
+        if consent is None:
+            consent = Consent(
+                user_id=user_id,
+                type=consent_type,
+                version=version,
+                granted_at=now if granted else None,
+                withdrawn_at=None if granted else now,
+            )
+            db.add(consent)
         else:
-            consent.withdrawn_at = now  # type: ignore[assignment]
+            consent.version = version  # type: ignore[assignment]
+            if granted:
+                consent.granted_at = now  # type: ignore[assignment]
+                consent.withdrawn_at = None  # type: ignore[assignment]
+            else:
+                consent.withdrawn_at = now  # type: ignore[assignment]
 
-    db.commit()
-    db.refresh(consent)
-    return consent
+        try:
+            db.commit()
+            db.refresh(consent)
+            return consent
+        except IntegrityError:
+            db.rollback()
+
+    raise RuntimeError("Failed to update consent after concurrent insert retry.")
 
 
 def export_user_data(db: Session, user: User) -> Dict[str, Any]:
@@ -113,6 +121,13 @@ def export_user_data(db: Session, user: User) -> Dict[str, Any]:
     checkins = db.query(Checkin).filter(Checkin.user_id == user.id).all()
     approvals = db.query(Approval).filter(Approval.user_id == user.id).all()
     runs = db.query(AgentRun).filter(AgentRun.user_id == user.id).all()
+    from services.agent_graph import get_thread_messages
+
+    thread_id = f"user-{user.id}"
+    try:
+        chats = get_thread_messages(thread_id)
+    except Exception:
+        chats = []
 
     return {
         "user": {
@@ -202,6 +217,7 @@ def export_user_data(db: Session, user: User) -> Dict[str, Any]:
             }
             for r in runs
         ],
+        "chats": chats,
     }
 
 
@@ -209,9 +225,16 @@ def delete_user_account(db: Session, user: User, password: str) -> None:
     if not verify_password(str(user.password_hash), password):
         raise ValueError("Password confirmation failed.")
 
+    from services.agent_graph import delete_thread_checkpoints
+
+    thread_id = f"user-{user.id}"
     # Delete user-owned assessments explicitly (legacy user_id=NULL rows are untouched)
     db.query(AssessmentRecord).filter(AssessmentRecord.user_id == user.id).delete(
         synchronize_session=False
     )
     db.delete(user)
     db.commit()
+    try:
+        delete_thread_checkpoints(thread_id)
+    except Exception:
+        pass

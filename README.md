@@ -335,6 +335,8 @@ GEMINI_API_KEY=your_gemini_api_key_here
 ```
 > [!NOTE]
 > If no Gemini API key is provided, the application runs smoothly using its **Deterministic Grounded RAG Wellness Engine** without any errors.
+>
+> Safety gate support wording (`SUPPORT_MESSAGE_INDIA` in `services/safety_gate.py`) and safety test cases (`tests/test_safety_gate.py`) **need review by a qualified person** before live student rollout.
 
 ### Step 5: Start the FastAPI Server
 ```bash

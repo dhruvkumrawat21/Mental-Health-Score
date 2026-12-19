@@ -16,6 +16,16 @@ const FACTORS = {
   Social_Media_Profile: ["Background", () => "Apps, purpose, country and course"],
 };
 
+// Lowest and highest values in the student survey (same as services/thresholds.py)
+const LEARNED = [
+  ["age", "Age", 18, 24],
+  ["avg_daily_usage_hours", "Screen time", 1, 8.8],
+  ["daily_unlocks", "Phone unlocks", 62, 273],
+  ["study_hours", "Study", 0.3, 8.3],
+  ["physical_activity_hours", "Movement", 0, 4.1],
+  ["sleep_hours_per_night", "Sleep", 3.6, 9.9],
+];
+
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -38,15 +48,18 @@ export function countTo(node, to, decimals = 1, ms = 1400) {
   requestAnimationFrame(step);
 }
 
-export function renderResult(data, { isPreview, day }) {
+export function renderResult(data, { day }) {
   const band = BANDS[data.risk_level] || BANDS.Moderate;
   $("result-title").textContent = band.title;
   $("result-lede").textContent = `${band.text} The estimate is usually within about 0.4 points of what students reported.`;
-  $("preview-note").hidden = !isPreview;
-  $("saved-note").hidden = isPreview;
 
   const warnings = Array.isArray(data.range_warnings) ? data.range_warnings : [];
-  $("range-warnings-list").replaceChildren(...warnings.map((w) => el("li", "", w)));
+  const outside = LEARNED.filter(([key, , lo, hi]) => day[key] < lo || day[key] > hi);
+  $("range-warnings-list").replaceChildren(
+    ...(outside.length
+      ? outside.map(([key, label, lo, hi]) => el("li", "", `${label}: you entered ${day[key]}. The survey only had students from ${lo} to ${hi}.`))
+      : warnings.map((w) => el("li", "", w)))
+  );
   $("range-warnings-box").hidden = warnings.length === 0;
 
   const factors = Array.isArray(data.feature_contributions) ? data.feature_contributions : [];
@@ -73,6 +86,8 @@ export function renderResult(data, { isPreview, day }) {
   const items = Array.isArray(plan.action_items) ? plan.action_items : [];
   const sources = Array.isArray(plan.grounded_guidelines) ? plan.grounded_guidelines : [];
   const written = /gemini/i.test(plan.advisor_type || "");
+  $("written-by").textContent = written ? "Written for you by Gemini, from our wellness library" : "Taken directly from our wellness library, without Gemini";
+  $("written-by").classList.toggle("is-library", !written);
   $("plan-summary").textContent = written ? plan.clinical_summary : "Picked for the habits that pulled your estimate down the most. Start with one.";
   $("steps-list").replaceChildren(
     ...items.map((s, i) => {

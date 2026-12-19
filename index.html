@@ -20,6 +20,7 @@
       <span>Mental Health AI Signal</span>
     </a>
     <div class="topbar-actions">
+      <button type="button" class="btn-ghost" id="nav-coach-btn">Coach</button>
       <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to daylight">
         <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.500"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
         <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.800A9 9 0 1 1 11.200 3 7 7 0 0 0 21 12.800z"/></svg>
@@ -118,21 +119,21 @@
                 <div class="dial" data-habit="screen">
               <div class="dial-head"><label for="avg_daily_usage_hours">Screen time</label>
                 <span class="dial-value"><input type="number" id="avg_daily_usage_hours" name="avg_daily_usage_hours" min="0" max="24" step="0.1" value="5" required inputmode="decimal" /><span class="unit">hours a day</span></span></div>
-              <input type="range" id="avg_daily_usage_hours_range" min="0" max="14" step="0.1" value="5" aria-label="Screen time slider" tabindex="-1" />
+              <input type="range" id="avg_daily_usage_hours_range" min="1" max="8.8" step="0.1" value="5" aria-label="Screen time slider" tabindex="-1" />
               <span class="dial-hint">Count your phone and social apps.</span>
               <span class="field-error" id="err-avg_daily_usage_hours" role="alert"></span>
             </div>
                 <div class="dial" data-habit="unlocks">
               <div class="dial-head"><label for="daily_unlocks">Phone unlocks</label>
                 <span class="dial-value"><input type="number" id="daily_unlocks" name="daily_unlocks" min="0" max="500" step="1" value="170" required inputmode="decimal" /><span class="unit">times a day</span></span></div>
-              <input type="range" id="daily_unlocks_range" min="0" max="300" step="1" value="170" aria-label="Phone unlocks slider" tabindex="-1" />
+              <input type="range" id="daily_unlocks_range" min="62" max="273" step="1" value="170" aria-label="Phone unlocks slider" tabindex="-1" />
               <span class="dial-hint">Your phone shows this under screen time or digital wellbeing.</span>
               <span class="field-error" id="err-daily_unlocks" role="alert"></span>
             </div>
                 <div class="dial" data-habit="study">
               <div class="dial-head"><label for="study_hours">Study</label>
                 <span class="dial-value"><input type="number" id="study_hours" name="study_hours" min="0" max="24" step="0.1" value="3" required inputmode="decimal" /><span class="unit">hours a day</span></span></div>
-              <input type="range" id="study_hours_range" min="0" max="14" step="0.1" value="3" aria-label="Study slider" tabindex="-1" />
+              <input type="range" id="study_hours_range" min="0.3" max="8.3" step="0.1" value="3" aria-label="Study slider" tabindex="-1" />
               <span class="dial-hint">Classes and self-study together.</span>
               <span class="field-error" id="err-study_hours" role="alert"></span>
             </div>
@@ -143,14 +144,14 @@
                 <div class="dial" data-habit="sleep">
               <div class="dial-head"><label for="sleep_hours_per_night">Sleep</label>
                 <span class="dial-value"><input type="number" id="sleep_hours_per_night" name="sleep_hours_per_night" min="0" max="24" step="0.1" value="7" required inputmode="decimal" /><span class="unit">hours a night</span></span></div>
-              <input type="range" id="sleep_hours_per_night_range" min="0" max="12" step="0.1" value="7" aria-label="Sleep slider" tabindex="-1" />
+              <input type="range" id="sleep_hours_per_night_range" min="3.6" max="9.9" step="0.1" value="7" aria-label="Sleep slider" tabindex="-1" />
               <span class="dial-hint">An ordinary night, not your best one.</span>
               <span class="field-error" id="err-sleep_hours_per_night" role="alert"></span>
             </div>
                 <div class="dial" data-habit="move">
               <div class="dial-head"><label for="physical_activity_hours">Movement</label>
                 <span class="dial-value"><input type="number" id="physical_activity_hours" name="physical_activity_hours" min="0" max="24" step="0.1" value="1" required inputmode="decimal" /><span class="unit">hours a day</span></span></div>
-              <input type="range" id="physical_activity_hours_range" min="0" max="5" step="0.1" value="1" aria-label="Movement slider" tabindex="-1" />
+              <input type="range" id="physical_activity_hours_range" min="0" max="4.1" step="0.1" value="1" aria-label="Movement slider" tabindex="-1" />
               <span class="dial-hint">Walking counts.</span>
               <span class="field-error" id="err-physical_activity_hours" role="alert"></span>
             </div>
@@ -186,12 +187,38 @@
           <h1 id="result-title" tabindex="-1">Your estimate</h1>
           <p class="lede" id="result-lede"></p>
           <div class="note warn" id="range-warnings-box" hidden><strong>Take this one lightly.</strong><ul id="range-warnings-list"></ul></div>
-          <div class="note" id="preview-note" hidden><p>This is a preview. Sign in to save it to your account.</p><button type="button" class="btn-ghost" id="preview-signin">Sign in</button></div>
+          <div class="note" id="preview-note" hidden><p id="preview-text">This is a preview. Sign in to save it to your account.</p><button type="button" class="btn-ghost" id="preview-signin">Sign in</button><button type="button" class="btn-ghost" id="preview-save" hidden>Save it</button></div>
           <div class="note" id="saved-note" hidden><p>Saved to your account.</p></div>
           <div class="result-actions">
             <button type="button" class="btn-primary" id="explore-btn">See what shaped it</button>
             <button type="button" class="btn-ghost" id="edit-btn">Change my day</button>
           </div>
+        </div>
+
+        <div class="coach-view" id="coach-view" hidden>
+          <div class="coach-head">
+            <h1>Ask your coach</h1>
+            <button type="button" class="btn-ghost" id="coach-clear-btn" hidden>New chat</button>
+          </div>
+          <div class="note" id="coach-signed-out" hidden><p>Sign in to talk with the coach. It can look at your saved days and remembers the conversation.</p><button type="button" class="btn-primary" id="coach-signin-btn">Sign in</button></div>
+          <div class="room" id="coach-room" hidden>
+            <div class="coach-log" id="coach-log" role="log" aria-label="Conversation" tabindex="0">
+              <div class="coach-hello" id="coach-hello">
+                <p>Ask about your habits, or just describe an ordinary day and I'll work out your estimate.</p>
+                <button type="button" class="ask" data-ask>Why is my score low?</button>
+                <button type="button" class="ask" data-ask>Am I doing better?</button>
+                <button type="button" class="ask" data-ask>Why does sleep matter?</button>
+                <button type="button" class="ask" data-ask>I sleep about 5 hours and I'm always on Instagram</button>
+              </div>
+            </div>
+            <form class="composer" id="coach-form">
+              <label class="visually-hidden" for="coach-input">Message to the coach</label>
+              <textarea id="coach-input" rows="1" maxlength="2000" placeholder="Type your message"></textarea>
+              <button type="submit" class="btn-primary" id="coach-send-btn">Send</button>
+              <button type="button" class="btn-ghost" id="coach-stop-btn" hidden>Stop</button>
+            </form>
+          </div>
+          <p class="coach-foot">The coach uses Gemini and can be wrong. It does not give medical advice.</p>
         </div>
 
         <div class="error-view" id="error-view" hidden role="alert">
@@ -227,6 +254,7 @@
         </div>
         <div class="story-block">
           <h2>Three steps to try</h2>
+          <p class="written-by" id="written-by"></p>
           <p class="story-lede" id="plan-summary"></p>
           <ol class="trail" id="steps-list"></ol>
         </div>

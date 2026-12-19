@@ -15,8 +15,10 @@ from core.database import SessionLocal, get_db, run_migrations
 from core.security import limiter, verify_api_key
 from models.db_models import AssessmentRecord, SecurityAuditLog
 from models.schemas import HealthResponse, PredictionResponse, StudentData
+from routes.agent import router as agent_router
 from routes.assessments import router as assessments_router
 from routes.auth import router as auth_router
+from services.agent_graph import mark_unfinished_runs_failed
 from services.assessment_service import model, run_and_save_assessment
 from services.auth_service import ensure_demo_user
 from services.sql_benchmark import run_query_plan_benchmark
@@ -26,6 +28,7 @@ from services.sql_benchmark import run_query_plan_benchmark
 async def lifespan(_: FastAPI):
     run_migrations()
     with SessionLocal() as db:
+        mark_unfinished_runs_failed(db)
         ensure_demo_user(db)
     yield
 
@@ -71,6 +74,7 @@ async def audit_logging_middleware(request: Request, call_next):
 
 
 app.include_router(auth_router)
+app.include_router(agent_router)
 
 
 _NO_CACHE = {"Cache-Control": "no-cache"}
