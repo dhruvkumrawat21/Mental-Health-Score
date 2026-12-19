@@ -31,6 +31,7 @@ wheels/
 
 # Database
 *.db
+*.db.bak
 *.sqlite3
 
 # Environment variables
@@ -45,3 +46,4 @@ Thumbs.db
 # Local revision / interview notes (do not push)
 Claude outputs/
 claude_documentation/
+ui_backup/

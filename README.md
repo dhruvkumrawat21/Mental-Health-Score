@@ -43,7 +43,7 @@ The **Student Mental Health Score Predictor** is a student wellness intelligence
 
 Unlike traditional "black-box" models, this system provides:
 1. **Mathematical Interpretability:** Uses **SHAP (SHapley Additive exPlanations)** to break down exactly how much each habit contributed to the final score in points.
-2. **SHAP-Ranked Hybrid Vector RAG Remediation:** Uses a local TF-IDF cosine vector index over **8 curated wellness protocols** (*National Sleep Foundation*, *WHO*, *Stanford Neurobiology*, *ACSM*, *APA*, *Harvard Health*) prioritized by SHAP impact, with **Google Gemini (`gemini-flash-lite-latest`, `temperature=0.2`)** personalizing both the clinical summary and 3 action steps in JSON mode.
+2. **SHAP-Ranked Hybrid Vector RAG Remediation:** Uses a local TF-IDF cosine vector index over **8 curated wellness protocols** (*National Sleep Foundation*, *WHO*, *Stanford Neurobiology*, *ACSM*, *APA*, *Harvard Health*) prioritized by SHAP impact, with **Google Gemini (`gemini-3.5-flash-lite`, `temperature=0.2`)** personalizing both the wellness summary and 3 action steps in JSON mode.
 3. **Database Performance Tuning:** Uses composite **B-Tree indexes** on SQLite to achieve a **74%+ query execution speedup**.
 4. **Dual-Theme Modern Web Interface:** Includes 1-click test presets, real-time animated SVG gauge, and a full Dark/Light theme toggle.
 
@@ -235,7 +235,7 @@ Mental-Health-Score-main-dhruv/
   1. **Document Loader & Splitter:** Loads 8 curated lifestyle protocols from `data/wellness_guidelines.json` and chunks them into overlapping word windows with metadata (`target_metric`, `evidence_source`, `rule`).
   2. **Local Vector Store:** Indexes protocol chunks using `TfidfVectorizer` (1–2 n-grams) and cosine similarity for fast, deterministic offline & production retrieval.
   3. **SHAP-Driven Hybrid Retrieval:** Combines **SHAP negative impact magnitude**, **structured metadata threshold rules**, and **vector cosine similarity** so the student's biggest SHAP risk driver always ranks Step #1.
-  4. **Context Engineering & Grounded JSON Generation:** Sends student metrics, top SHAP drivers, and Top-3 retrieved protocols to Google Gemini (`gemini-flash-lite-latest`, `temperature=0.2`, `response_mime_type="application/json"`) to generate a tailored 2-sentence synthesis AND 3 student-specific action steps anchored strictly to the retrieved guidelines.
+  4. **Context Engineering & Grounded JSON Generation:** Sends student metrics, top SHAP drivers, and Top-3 retrieved protocols to Google Gemini (`gemini-3.5-flash-lite`, `temperature=0.2`, `response_mime_type="application/json"`) to generate a tailored 2-sentence synthesis AND 3 student-specific action steps anchored strictly to the retrieved guidelines.
   5. **Guardrails & Deterministic Fallback:** Validates both the summary and all 3 tailored steps against banned medical terms, records `cited_source_ids`, caps length, and automatically falls back to deterministic KB protocols if Gemini is unavailable or flagged.
 - **Automated RAG Evaluation (`python -m services.rag_evaluator`):**
   - Evaluated across 5 golden student profiles: **Retrieval Hit@3 = 1.00**, **SHAP Alignment = 0.80**, **Source IDs Present Rate = 1.00**, **Safety Pass Rate = 1.00**, **Relevance Pass Rate = 1.00**.
@@ -275,7 +275,7 @@ Mental-Health-Score-main-dhruv/
 | **Uvicorn** | ASGI Web Server | Production server running async event loop |
 | **Scikit-Learn** | Machine Learning | Random Forest Regressor, preprocessing pipelines |
 | **SHAP** | Explainable AI (XAI) | TreeExplainer for Shapley local feature attribution |
-| **Google Gemini API** | Generative AI / LLM | Tailored summary & 3-step JSON personalization (`gemini-flash-lite-latest`, `temp=0.2`) |
+| **Google Gemini API** | Generative AI / LLM | Tailored summary & 3-step JSON personalization (`gemini-3.5-flash-lite`, `temp=0.2`) |
 | **TF-IDF + Cosine Index** | Local Vector RAG | Chunking, indexing, and SHAP-weighted hybrid protocol retrieval |
 | **SQLite3 & SQLAlchemy**| Database & ORM | Relational persistence with B-Tree composite indexing |
 | **SlowAPI** | API Security | Rate limiting to prevent API abuse |
@@ -341,7 +341,14 @@ GEMINI_API_KEY=your_gemini_api_key_here
 
 ### Step 5: Start the FastAPI Server
 ```bash
-uvicorn main:app --reload --port 8000
+The interface was redesigned outside this chat. index.html, style.css, js/main.js, js/results.js and js/scene.js are final. Read them, but do not restyle, rewrite or revert them.
+
+1. Delete the old root script.js and its route in main.py. Update any test that uses it.
+2. Add ui_backup/ to .gitignore.
+3. Run ruff, mypy and the full test suite once.
+4. If everything passes, make one local commit on phase-2-accounts-data. Confirm that .env, *.db files and ui_backup/ are not in it.
+
+Do not push. Do not start Phase 3. Show the real output, then stop.
 ```
 
 ### Step 6: Open the Dashboard

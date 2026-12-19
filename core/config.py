@@ -10,14 +10,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 
 # Database configuration
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR}/wellness_intelligence.db")
+_raw_db_url = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR}/wellness_intelligence.db").strip()
+if _raw_db_url.startswith("postgres://"):
+    _raw_db_url = _raw_db_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif _raw_db_url.startswith("postgresql://"):
+    _raw_db_url = _raw_db_url.replace("postgresql://", "postgresql+psycopg://", 1)
+DATABASE_URL = _raw_db_url
+
+# Session & demo configuration
+SESSION_COOKIE_NAME = os.getenv("SESSION_COOKIE_NAME", "wellness_session")
+SESSION_TTL_DAYS = int(os.getenv("SESSION_TTL_DAYS", "14"))
+DEMO_MODE = os.getenv("DEMO_MODE", "false").strip().lower() == "true"
+DEMO_EMAIL = os.getenv("DEMO_EMAIL", "demo@student.local").strip().lower()
+DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "").strip()
 
 # Model configuration
 MODEL_PATH = os.getenv("MODEL_PATH", str(BASE_DIR / "Mental_Health_Model.pkl"))
 
 # GenAI configuration
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
 # Security configuration (never ship a hardcoded default key)
 API_KEY = os.getenv("APP_API_KEY", "").strip()

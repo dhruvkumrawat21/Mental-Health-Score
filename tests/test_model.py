@@ -1,18 +1,17 @@
 import numpy as np
 import pytest
 import pandas as pd
-import joblib
-from core.config import DATABASE_URL, GEMINI_API_KEY, MODEL_PATH
+from core.config import DATABASE_URL, GEMINI_API_KEY
 from models.schemas import FeatureContribution
 from retrain_model import train_and_evaluate
 from services.llm_client import FakeLLMClient, get_default_llm_client
-from services.shap_explainer import ShapExplainerService
 from services.rag_advisor import RagAdvisorService
 from services.rag_evaluator import evaluate_rag_pipeline
 
+
 @pytest.fixture
-def model():
-    return joblib.load(MODEL_PATH)
+def model(shared_model):
+    return shared_model
 
 @pytest.fixture
 def sample_row():
@@ -38,17 +37,15 @@ def test_model_inference_bounds(model, sample_row):
     assert isinstance(float(prediction), float)
     assert 1.0 <= float(prediction) <= 10.0
 
-def test_shap_explanation_integrity(sample_row):
+def test_shap_explanation_integrity(shared_shap_service, sample_row):
     """Verify SHAP explainer returns non-empty sorted feature impacts."""
-    explainer = ShapExplainerService()
-    contributions = explainer.explain_instance(sample_row)
+    contributions = shared_shap_service.explain_instance(sample_row)
     assert len(contributions) >= 3
     # Check that highest absolute impact comes first
     assert abs(contributions[0].impact_points) >= abs(contributions[-1].impact_points)
 
-def test_rag_guidelines_retrieval():
+def test_rag_guidelines_retrieval(shared_rag_advisor):
     """Verify RAG advisor retrieves valid evidence-backed guidelines."""
-    advisor = RagAdvisorService()
     student = {
         'sleep_hours_per_night': 4.0,  # Critical sleep trigger
         'daily_unlocks': 120,          # Critical screen trigger
@@ -56,15 +53,14 @@ def test_rag_guidelines_retrieval():
         'physical_activity_hours': 0.2,
         'stress_level': 'Very High'
     }
-    plan = advisor.generate_plan(student, score=3.8)
+    plan = shared_rag_advisor.generate_plan(student, score=3.8)
     assert plan.risk_level in ["Severe", "High"]
     assert len(plan.action_items) == 3
     assert len(plan.cited_source_ids) == 3
     assert any("Sleep" in item.title or "Sleep" in item.target_metric for item in plan.action_items)
 
-def test_shap_driven_rag_ranking():
+def test_shap_driven_rag_ranking(shared_rag_advisor):
     """Verify top negative SHAP driver is ranked Step #1 in retrieved RAG plan."""
-    advisor = RagAdvisorService()
     student = {
         'sleep_hours_per_night': 5.0,
         'daily_unlocks': 95,
@@ -86,10 +82,12 @@ def test_shap_driven_rag_ranking():
             insight='Low sleep reduced wellness.'
         ),
     ]
-    plan = advisor.generate_plan(student, score=4.9, shap_contributions=shap_contribs)
+    plan = shared_rag_advisor.generate_plan(student, score=4.9, shap_contributions=shap_contribs)
     assert plan.action_items[0].target_metric == 'Avg_Daily_Usage_Hours'
-    assert advisor._passes_safety_guardrails(plan.clinical_summary)
+    assert shared_rag_advisor._passes_safety_guardrails(plan.clinical_summary)
 
+
+@pytest.mark.slow
 def test_rag_evaluation_pipeline():
     """Verify automated RAG Triad evaluation passes retrieval, grounding, and safety benchmarks."""
     report = evaluate_rag_pipeline(use_llm_judge=False)
@@ -108,6 +106,7 @@ def test_isolation_from_production_db_and_live_gemini():
     assert get_default_llm_client() is None
 
 
+@pytest.mark.slow
 def test_model_retrain_both_split_modes():
     """Verify default 80/20 split reproduces 0.8603 R2 / 0.3802 MAE and --grouped-split removes duplicate feature overlap."""
     _, default_metrics = train_and_evaluate(run_cv=False, grouped_split=False)
@@ -123,9 +122,9 @@ def test_model_retrain_both_split_modes():
     assert grouped_metrics["test_rmse"] <= 0.55
 
 
-def test_shap_matches_own_prediction_and_input(sample_row):
+def test_shap_matches_own_prediction_and_input(shared_shap_service, sample_row):
     """Verify SHAP additivity matches the model prediction and insights match the input row."""
-    explainer = ShapExplainerService()
+    explainer = shared_shap_service
     row_a = sample_row.copy()
     row_b = sample_row.copy()
     row_b["Sleep_Hours_Per_Night"] = 4.5

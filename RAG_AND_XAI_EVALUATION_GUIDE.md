@@ -19,7 +19,7 @@
    - **Hybrid SHAP Re-Ranking:** Combines negative SHAP magnitude (`shap_boost`), structured threshold trigger match (`rule_hit`), and vector cosine similarity (`vector_sim`) so the student's #1 SHAP risk driver ranks **Step #1**.
 4. **Context Engineering & Low-Hallucination JSON Personalization:**
    - Prompt injects: advisor role, student profile + score + risk band, top SHAP drivers, Top-3 retrieved guidelines with citations, and strict anti-prescription rules.
-   - Calls `gemini-flash-lite-latest` at `temperature=0.2` (`response_mime_type="application/json"`, max `450` output tokens) to return **both** a 2-sentence `clinical_summary` and 3 tailored `step_recommendations` mapped 1-to-1 to the retrieved protocols using the student's exact numbers.
+   - Calls `gemini-3.5-flash-lite` at `temperature=0.2` (`response_mime_type="application/json"`, max `450` output tokens) to return **both** a 2-sentence `clinical_summary` and 3 tailored `step_recommendations` mapped 1-to-1 to the retrieved protocols using the student's exact numbers.
    - Post-generation guardrails verify zero banned medical terms across the summary and all 3 steps, record `cited_source_ids`, and fall back seamlessly to deterministic KB protocols if Gemini is unavailable or flagged.
 
 ---

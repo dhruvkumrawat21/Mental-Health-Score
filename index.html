@@ -1,426 +1,381 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Mental Health AI — Explainable AI & RAG Advisor</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-    rel="stylesheet">
-  <link rel="stylesheet" href="style.css" />
+  <title>Mental Health AI Signal</title>
+  <meta name="description" content="See the shape of your day and how your habits relate to a wellness estimate." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
+<body data-view="build">
+  <a class="skip-link" href="#wellness-form">Skip to the form</a>
+  <canvas id="sky" aria-hidden="true"></canvas>
 
-<body>
-
-  <!-- Top Navigation & Header -->
-  <header class="top-navbar">
-    <div class="nav-container">
-      <div class="brand">
-        <div class="brand-icon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-          </svg>
-        </div>
-        <div class="brand-text">
-          <div class="brand-title">
-            <span>Mental Health</span> <span class="gradient-text">AI Signal</span>
-            <span class="version-badge">v2.0 XAI</span>
-          </div>
-          <span class="brand-subtitle">Explainable ML (SHAP) &amp; Grounded RAG Wellness Advisor</span>
-        </div>
-      </div>
-
-      <div class="nav-badges">
-        <span class="system-pill pill-online"><span class="dot"></span> FastAPI Gateway</span>
-        <span class="system-pill"><span class="dot-accent"></span> 86% R² Random Forest</span>
-        <span class="system-pill"><span class="dot-accent"></span> SQLite B-Tree Indexed</span>
-
-        <!-- Theme Toggle Button -->
-        <button type="button" class="theme-toggle-btn" id="theme-toggle" aria-label="Toggle Theme" title="Switch Dark / Light Theme">
-          <span class="theme-icon sun-icon" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-            </svg>
-          </span>
-          <span class="theme-icon moon-icon" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-            </svg>
-          </span>
-          <span class="theme-label" id="theme-label">Light</span>
+  <header class="topbar">
+    <a href="/" class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M16 3a13 13 0 0 1 11.3 19.5" fill="none" stroke="var(--study)" stroke-width="3" stroke-linecap="round"/><path d="M9 27a13 13 0 0 1-5.7-13.500" fill="none" stroke="var(--sleep)" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="16" r="5.500" fill="var(--sun)"/></svg>
+      <span>Mental Health AI Signal</span>
+    </a>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to daylight">
+        <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.500"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+        <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.800A9 9 0 1 1 11.200 3 7 7 0 0 0 21 12.800z"/></svg>
+      </button>
+      <button type="button" class="btn-ghost" id="open-auth-btn">Sign in</button>
+      <div class="user-menu-wrap" id="user-menu-wrap" hidden>
+        <button type="button" class="btn-ghost user-menu-trigger" id="user-menu-btn" aria-haspopup="menu" aria-expanded="false">
+          <span id="user-menu-email">Account</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
+        <div class="user-menu-dropdown" id="user-menu-dropdown" role="menu" hidden>
+          <button type="button" class="menu-item" id="menu-settings-btn" role="menuitem">Account settings</button>
+          <button type="button" class="menu-item" id="menu-export-btn" role="menuitem">Export data</button>
+          <button type="button" class="menu-item menu-item-danger" id="menu-signout-btn" role="menuitem">Sign out</button>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="app-container">
+  <main>
+    <section class="stage" id="stage">
+      <div class="stage-copy">
 
-    <!-- Interactive Quick-Demo Presets Bar -->
-    <div class="presets-bar">
-      <div class="presets-label">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-        </svg>
-        <span>1-Click Test Presets:</span>
+        <div class="build-view" id="build-view">
+          <h1>What does your day look like?</h1>
+          <p class="lede">Move the sliders and watch your 24 hours take shape. You'll get a wellness estimate from your habits, not a diagnosis.</p>
+
+          <form id="wellness-form" class="builder" novalidate>
+            <div class="builder-top">
+              <ol class="steps-nav" aria-label="Form steps">
+                <li><button type="button" class="step-dot is-current" data-go="0" aria-current="step">You</button></li>
+                <li><button type="button" class="step-dot" data-go="1">Phone and study</button></li>
+                <li><button type="button" class="step-dot" data-go="2">Rest</button></li>
+              </ol>
+              <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+            </div>
+
+            <div class="slides" id="slides">
+              <fieldset class="slide is-active" data-slide="0">
+                <legend>First, a little about you</legend>
+                <div class="field-grid">
+                  <div class="field"><label for="age">Age</label><input type="number" id="age" name="age" min="10" max="100" step="1" placeholder="e.g. 21" required inputmode="numeric" /><span class="field-error" id="err-age" role="alert"></span></div>
+                  <div class="field"><label for="gender">Gender</label><select id="gender" name="gender" required>
+                  <option value="" disabled selected>Choose</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                </select><span class="field-error" id="err-gender" role="alert"></span></div>
+                  <div class="field"><label for="country">Country</label><select id="country" name="country" required>
+                  <option value="" disabled selected>Choose</option>
+                  <option value="India">India</option>
+                  <option value="USA">USA</option>
+                  <option value="UK">UK</option>
+                  <option value="Canada">Canada</option>
+                  <option value="Australia">Australia</option>
+                  <option value="Germany">Germany</option>
+                  <option value="France">France</option>
+                  <option value="Mexico">Mexico</option>
+                  <option value="Turkey">Turkey</option>
+                  <option value="Other">Other</option>
+                </select><span class="field-error" id="err-country" role="alert"></span></div>
+                  <div class="field"><label for="academic_level">Studying at</label><select id="academic_level" name="academic_level" required>
+                  <option value="" disabled selected>Choose</option>
+                  <option value="Undergraduate">Undergraduate</option>
+                  <option value="Graduate">Graduate</option>
+                  <option value="High School">High School</option>
+                </select><span class="field-error" id="err-academic_level" role="alert"></span></div>
+                </div>
+              </fieldset>
+
+              <fieldset class="slide" data-slide="1">
+                <legend>Your phone and your books</legend>
+                <div class="field-grid">
+                  <div class="field"><label for="most_used_platform">App you use most</label><select id="most_used_platform" name="most_used_platform" required>
+                  <option value="" disabled selected>Choose</option>
+                  <option value="Instagram">Instagram</option>
+                  <option value="YouTube">YouTube</option>
+                  <option value="TikTok">TikTok</option>
+                  <option value="WhatsApp">WhatsApp</option>
+                  <option value="LinkedIn">LinkedIn</option>
+                  <option value="Twitter">Twitter</option>
+                  <option value="Snapchat">Snapchat</option>
+                  <option value="Facebook">Facebook</option>
+                  <option value="WeChat">WeChat</option>
+                  <option value="LINE">LINE</option>
+                  <option value="KakaoTalk">KakaoTalk</option>
+                  <option value="VKontakte">VKontakte</option>
+                </select><span class="field-error" id="err-most_used_platform" role="alert"></span></div>
+                  <div class="field"><label for="purpose_of_use">Mostly for</label><select id="purpose_of_use" name="purpose_of_use" required>
+                  <option value="" disabled selected>Choose</option>
+                  <option value="Education">Education</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Networking">Networking</option>
+                  <option value="News">News</option>
+                </select><span class="field-error" id="err-purpose_of_use" role="alert"></span></div>
+                </div>
+                <div class="dial" data-habit="screen">
+              <div class="dial-head"><label for="avg_daily_usage_hours">Screen time</label>
+                <span class="dial-value"><input type="number" id="avg_daily_usage_hours" name="avg_daily_usage_hours" min="0" max="24" step="0.1" value="5" required inputmode="decimal" /><span class="unit">hours a day</span></span></div>
+              <input type="range" id="avg_daily_usage_hours_range" min="0" max="14" step="0.1" value="5" aria-label="Screen time slider" tabindex="-1" />
+              <span class="dial-hint">Count your phone and social apps.</span>
+              <span class="field-error" id="err-avg_daily_usage_hours" role="alert"></span>
+            </div>
+                <div class="dial" data-habit="unlocks">
+              <div class="dial-head"><label for="daily_unlocks">Phone unlocks</label>
+                <span class="dial-value"><input type="number" id="daily_unlocks" name="daily_unlocks" min="0" max="500" step="1" value="170" required inputmode="decimal" /><span class="unit">times a day</span></span></div>
+              <input type="range" id="daily_unlocks_range" min="0" max="300" step="1" value="170" aria-label="Phone unlocks slider" tabindex="-1" />
+              <span class="dial-hint">Your phone shows this under screen time or digital wellbeing.</span>
+              <span class="field-error" id="err-daily_unlocks" role="alert"></span>
+            </div>
+                <div class="dial" data-habit="study">
+              <div class="dial-head"><label for="study_hours">Study</label>
+                <span class="dial-value"><input type="number" id="study_hours" name="study_hours" min="0" max="24" step="0.1" value="3" required inputmode="decimal" /><span class="unit">hours a day</span></span></div>
+              <input type="range" id="study_hours_range" min="0" max="14" step="0.1" value="3" aria-label="Study slider" tabindex="-1" />
+              <span class="dial-hint">Classes and self-study together.</span>
+              <span class="field-error" id="err-study_hours" role="alert"></span>
+            </div>
+              </fieldset>
+
+              <fieldset class="slide" data-slide="2">
+                <legend>How you rest and recover</legend>
+                <div class="dial" data-habit="sleep">
+              <div class="dial-head"><label for="sleep_hours_per_night">Sleep</label>
+                <span class="dial-value"><input type="number" id="sleep_hours_per_night" name="sleep_hours_per_night" min="0" max="24" step="0.1" value="7" required inputmode="decimal" /><span class="unit">hours a night</span></span></div>
+              <input type="range" id="sleep_hours_per_night_range" min="0" max="12" step="0.1" value="7" aria-label="Sleep slider" tabindex="-1" />
+              <span class="dial-hint">An ordinary night, not your best one.</span>
+              <span class="field-error" id="err-sleep_hours_per_night" role="alert"></span>
+            </div>
+                <div class="dial" data-habit="move">
+              <div class="dial-head"><label for="physical_activity_hours">Movement</label>
+                <span class="dial-value"><input type="number" id="physical_activity_hours" name="physical_activity_hours" min="0" max="24" step="0.1" value="1" required inputmode="decimal" /><span class="unit">hours a day</span></span></div>
+              <input type="range" id="physical_activity_hours_range" min="0" max="5" step="0.1" value="1" aria-label="Movement slider" tabindex="-1" />
+              <span class="dial-hint">Walking counts.</span>
+              <span class="field-error" id="err-physical_activity_hours" role="alert"></span>
+            </div>
+                <div class="field stress-field">
+                  <span class="field-label" id="stress-group-label">Stress lately</span>
+                  <div class="stress-segments" role="radiogroup" aria-labelledby="stress-group-label">
+                    <label><input type="radio" name="stress_level" value="Low" required /><span>Low</span></label>
+                    <label><input type="radio" name="stress_level" value="Medium" /><span>Medium</span></label>
+                    <label><input type="radio" name="stress_level" value="High" /><span>High</span></label>
+                    <label><input type="radio" name="stress_level" value="Very High" /><span>Very high</span></label>
+                  </div>
+                  <span class="field-error" id="err-stress_level" role="alert"></span>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="builder-foot">
+              <button type="button" class="btn-ghost" id="back-btn" hidden>Back</button>
+              <button type="button" class="btn-primary" id="next-btn">Next</button>
+              <button type="submit" class="btn-primary" id="submit-btn" hidden>See my estimate</button>
+            </div>
+          </form>
+
+          <div class="examples">
+            <span>Or try someone else's day:</span>
+            <button type="button" class="chip" data-example="balanced">Balanced</button>
+            <button type="button" class="chip" data-example="burnout">Exam week</button>
+            <button type="button" class="chip" data-example="screen">Always online</button>
+          </div>
+        </div>
+
+        <div class="result-view" id="result-view" hidden aria-live="polite">
+          <h1 id="result-title" tabindex="-1">Your estimate</h1>
+          <p class="lede" id="result-lede"></p>
+          <div class="note warn" id="range-warnings-box" hidden><strong>Take this one lightly.</strong><ul id="range-warnings-list"></ul></div>
+          <div class="note" id="preview-note" hidden><p>This is a preview. Sign in to save it to your account.</p><button type="button" class="btn-ghost" id="preview-signin">Sign in</button></div>
+          <div class="note" id="saved-note" hidden><p>Saved to your account.</p></div>
+          <div class="result-actions">
+            <button type="button" class="btn-primary" id="explore-btn">See what shaped it</button>
+            <button type="button" class="btn-ghost" id="edit-btn">Change my day</button>
+          </div>
+        </div>
+
+        <div class="error-view" id="error-view" hidden role="alert">
+          <h1>That didn't go through</h1>
+          <p class="lede" id="error-message"></p>
+          <button type="button" class="btn-primary" id="error-retry-btn">Back to my day</button>
+        </div>
       </div>
-      <div class="preset-buttons">
-        <button type="button" class="preset-btn" id="preset-healthy">
-          <span class="preset-icon">🌱</span> Balanced Student (Low Risk)
-        </button>
-        <button type="button" class="preset-btn" id="preset-strain">
-          <span class="preset-icon">⚠️</span> Exam Burnout (High Risk)
-        </button>
-        <button type="button" class="preset-btn" id="preset-digital">
-          <span class="preset-icon">📱</span> Screen Overload (Moderate)
-        </button>
-        <button type="button" class="preset-btn btn-clear" id="btn-clear-form">
-          <span>✕</span> Reset
-        </button>
+
+      <div class="ring-area">
+        <div class="ring" id="ring">
+          <div class="ring-centre" id="ring-centre">
+            <span class="ring-number" id="ring-number">8.0</span>
+            <span class="ring-caption" id="ring-caption">hours free</span>
+          </div>
+        </div>
+        <ul class="ring-legend" id="ring-legend" aria-label="Your 24 hours">
+          <li data-habit="sleep"><span class="swatch"></span>Sleep <b id="lg-sleep"></b></li>
+          <li data-habit="move"><span class="swatch"></span>Movement <b id="lg-move"></b></li>
+          <li data-habit="study"><span class="swatch"></span>Study <b id="lg-study"></b></li>
+          <li data-habit="screen"><span class="swatch"></span>Screen <b id="lg-screen"></b></li>
+          <li data-habit="unlocks"><span class="swatch spark"></span>Unlocks <b id="lg-unlocks"></b></li>
+        </ul>
       </div>
-    </div>
+    </section>
 
-    <!-- 2-Column Responsive Workspace -->
-    <div class="workspace-grid">
-
-      <!-- LEFT COLUMN: Input Form -->
-      <section class="card form-card">
-        <div class="card-header">
-          <div class="header-indicator"></div>
-          <div>
-            <h2 class="section-title">Student Diagnostic Input</h2>
-            <p class="section-desc">Enter daily behavioral metrics to run real-time Random Forest inference and SHAP attribution.</p>
-          </div>
+    <section class="story" id="story" hidden>
+      <div class="story-inner">
+        <div class="story-block">
+          <h2>What shaped it</h2>
+          <p class="story-lede">Each habit pulled your estimate up or down compared with an average student in the survey. These are patterns, not causes.</p>
+          <div class="balance" id="factors-list"></div>
         </div>
-
-        <form id="predict-form" novalidate>
-
-          <!-- Group 1: Demographics -->
-          <div class="form-section">
-            <div class="section-tag">
-              <span class="tag-number">01</span>
-              <span>Demographics &amp; Background</span>
-            </div>
-            <div class="form-grid grid-3">
-              <div class="field">
-                <label for="age">Age</label>
-                <input type="number" id="age" name="age" min="10" max="100" step="1" required placeholder="e.g. 21" />
-                <span class="error-msg" data-for="age"></span>
-              </div>
-              <div class="field">
-                <label for="gender">Gender</label>
-                <div class="select-wrapper">
-                  <select id="gender" name="gender" required>
-                    <option value="" disabled selected hidden>Select</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                  </select>
-                </div>
-                <span class="error-msg" data-for="gender"></span>
-              </div>
-              <div class="field">
-                <label for="country">Country</label>
-                <input type="text" id="country" name="country" list="country-list" required placeholder="e.g. India" autocomplete="off" />
-                <datalist id="country-list">
-                  <option value="India"></option>
-                  <option value="USA"></option>
-                  <option value="Canada"></option>
-                  <option value="Australia"></option>
-                  <option value="UK"></option>
-                  <option value="Germany"></option>
-                </datalist>
-                <span class="error-msg" data-for="country"></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Group 2: Academic & Screen Habits -->
-          <div class="form-section">
-            <div class="section-tag">
-              <span class="tag-number">02</span>
-              <span>Digital &amp; Academic Habits</span>
-            </div>
-            <div class="form-grid grid-2">
-              <div class="field">
-                <label for="academic_level">Academic Level</label>
-                <div class="select-wrapper">
-                  <select id="academic_level" name="academic_level" required>
-                    <option value="" disabled selected hidden>Select Level</option>
-                    <option value="High School">High School</option>
-                    <option value="Undergraduate">Undergraduate</option>
-                    <option value="Graduate">Graduate</option>
-                  </select>
-                </div>
-                <span class="error-msg" data-for="academic_level"></span>
-              </div>
-              <div class="field">
-                <label for="most_used_platform">Primary Platform</label>
-                <div class="select-wrapper">
-                  <select id="most_used_platform" name="most_used_platform" required>
-                    <option value="" disabled selected hidden>Select Platform</option>
-                    <option value="YouTube">YouTube</option>
-                    <option value="Instagram">Instagram</option>
-                    <option value="Facebook">Facebook</option>
-                    <option value="Twitter">Twitter</option>
-                    <option value="Snapchat">Snapchat</option>
-                    <option value="TikTok">TikTok</option>
-                    <option value="LinkedIn">LinkedIn</option>
-                    <option value="WhatsApp">WhatsApp</option>
-                  </select>
-                </div>
-                <span class="error-msg" data-for="most_used_platform"></span>
-              </div>
-              <div class="field">
-                <label for="purpose_of_use">Primary Purpose</label>
-                <div class="select-wrapper">
-                  <select id="purpose_of_use" name="purpose_of_use" required>
-                    <option value="" disabled selected hidden>Select Purpose</option>
-                    <option value="Education">Education</option>
-                    <option value="Entertainment">Entertainment</option>
-                    <option value="Networking">Networking</option>
-                    <option value="News">News</option>
-                  </select>
-                </div>
-                <span class="error-msg" data-for="purpose_of_use"></span>
-              </div>
-              <div class="field">
-                <label for="avg_daily_usage_hours">Daily Screen Time</label>
-                <div class="input-with-unit">
-                  <input type="number" id="avg_daily_usage_hours" name="avg_daily_usage_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
-                  <span class="unit-badge">hrs/day</span>
-                </div>
-                <span class="error-msg" data-for="avg_daily_usage_hours"></span>
-              </div>
-              <div class="field field-full">
-                <label for="daily_unlocks">Daily Smartphone Unlocks</label>
-                <div class="input-with-unit">
-                  <input type="number" id="daily_unlocks" name="daily_unlocks" min="0" step="1" required placeholder="e.g. 50" />
-                  <span class="unit-badge">unlocks</span>
-                </div>
-                <span class="error-msg" data-for="daily_unlocks"></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Group 3: Lifestyle & Stress -->
-          <div class="form-section">
-            <div class="section-tag">
-              <span class="tag-number">03</span>
-              <span>Lifestyle, Sleep &amp; Perceived Stress</span>
-            </div>
-            <div class="form-grid grid-3">
-              <div class="field">
-                <label for="study_hours">Study Time</label>
-                <div class="input-with-unit">
-                  <input type="number" id="study_hours" name="study_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
-                  <span class="unit-badge">hrs</span>
-                </div>
-                <span class="error-msg" data-for="study_hours"></span>
-              </div>
-              <div class="field">
-                <label for="physical_activity_hours">Physical Activity</label>
-                <div class="input-with-unit">
-                  <input type="number" id="physical_activity_hours" name="physical_activity_hours" min="0" max="24" step="0.1" required placeholder="0.0" />
-                  <span class="unit-badge">hrs</span>
-                </div>
-                <span class="error-msg" data-for="physical_activity_hours"></span>
-              </div>
-              <div class="field">
-                <label for="sleep_hours_per_night">Night Sleep</label>
-                <div class="input-with-unit">
-                  <input type="number" id="sleep_hours_per_night" name="sleep_hours_per_night" min="0" max="24" step="0.1" required placeholder="0.0" />
-                  <span class="unit-badge">hrs</span>
-                </div>
-                <span class="error-msg" data-for="sleep_hours_per_night"></span>
-              </div>
-
-              <!-- Stress Level Segmented Control -->
-              <div class="field field-full">
-                <label>Perceived Stress Level</label>
-                <div class="stress-segmented" id="stress_level_group" data-name="stress_level">
-                  <button type="button" class="stress-btn" data-value="Low">
-                    <span class="stress-dot dot-low"></span> Low
-                  </button>
-                  <button type="button" class="stress-btn" data-value="Medium">
-                    <span class="stress-dot dot-med"></span> Medium
-                  </button>
-                  <button type="button" class="stress-btn" data-value="High">
-                    <span class="stress-dot dot-high"></span> High
-                  </button>
-                  <button type="button" class="stress-btn" data-value="Very High">
-                    <span class="stress-dot dot-vhigh"></span> Very High
-                  </button>
-                </div>
-                <input type="hidden" id="stress_level" name="stress_level" required />
-                <span class="error-msg" data-for="stress_level"></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Form Submit Footer -->
-          <div class="form-actions">
-            <button type="submit" class="submit-btn" id="submit-btn">
-              <span class="btn-text">Compute ML Signal &amp; RAG Insights</span>
-              <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-              <span class="btn-spinner" aria-hidden="true"></span>
-            </button>
-          </div>
-        </form>
-      </section>
-
-
-      <!-- RIGHT COLUMN: Results & Explainability Panel -->
-      <aside class="card result-card" id="result-aside" aria-live="polite">
-
-        <!-- STATE 1: IDLE -->
-        <div class="state-container state-idle" id="state-idle">
-          <div class="radar-scan-box">
-            <div class="radar-ring r1"></div>
-            <div class="radar-ring r2"></div>
-            <div class="radar-center-icon">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
-              </svg>
-            </div>
-          </div>
-          <h3 class="idle-headline">Awaiting Diagnostic Input</h3>
-          <p class="idle-text">Select a preset above or submit the student parameters to trigger real-time Random Forest prediction, SHAP attribution, and RAG wellness synthesis.</p>
+        <div class="story-block">
+          <h2>Three steps to try</h2>
+          <p class="story-lede" id="plan-summary"></p>
+          <ol class="trail" id="steps-list"></ol>
         </div>
-
-        <!-- STATE 2: LOADING -->
-        <div class="state-container state-loading" id="state-loading" hidden>
-          <div class="loading-orb">
-            <div class="orb-core"></div>
-            <div class="orb-ring"></div>
-          </div>
-          <h3 class="loading-headline">Processing Behavioral Signal…</h3>
-          <p class="loading-text">Executing TreeExplainer Shapley values and synthesizing grounded RAG remediation.</p>
-        </div>
-
-        <!-- STATE 3: RESULTS ACTIVE -->
-        <div class="state-container state-result" id="state-result" hidden>
-
-          <!-- Top Score Block -->
-          <div class="score-card">
-            <div class="gauge-wrapper">
-              <svg class="gauge-svg" viewBox="0 0 240 145" aria-hidden="true">
-                <defs>
-                  <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stop-color="#EF4444" />
-                    <stop offset="50%" stop-color="#F59E0B" />
-                    <stop offset="100%" stop-color="#10B981" />
-                  </linearGradient>
-                </defs>
-                <path class="gauge-bg" d="M 30 130 A 90 90 0 0 1 210 130" />
-                <path class="gauge-fill" id="gauge-fill" d="M 30 130 A 90 90 0 0 1 210 130" />
-                <g class="gauge-ticks"></g>
-              </svg>
-              <div class="gauge-score-display">
-                <span class="score-value" id="score-number">0.0</span>
-                <span class="score-denominator">/ 10</span>
-              </div>
-            </div>
-
-            <div class="score-meta">
-              <div class="risk-badge" id="risk-badge">
-                <span class="badge-dot"></span>
-                <span id="score-band">Signal: Moderate</span>
-              </div>
-              <p class="score-explanation" id="score-context"></p>
-            </div>
-          </div>
-
-          <!-- Section 1: SHAP Feature Attribution -->
-          <div class="diagnostic-panel" id="shap-panel">
-            <div class="panel-header">
-              <div class="badge-xai">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
-                </svg>
-                <span>Explainable AI (SHAP)</span>
-              </div>
-              <h4 class="panel-title">Feature Attribution &amp; Impact Analysis</h4>
-            </div>
-            <div class="shap-list" id="shap-items"></div>
-          </div>
-
-          <!-- Section 2: RAG Wellness Recommendations -->
-          <div class="diagnostic-panel" id="rag-panel">
-            <div class="panel-header">
-              <div class="badge-rag">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                </svg>
-                <span id="advisor-badge-text">Grounded RAG Advisor</span>
-              </div>
-              <h4 class="panel-title" id="advisor-title">Personalized 3-Step Remediation</h4>
-            </div>
-
-            <div class="rag-summary-box">
-              <p id="rag-summary-text"></p>
-            </div>
-
-            <div class="action-steps" id="action-steps"></div>
-
-            <div class="grounding-footer">
-              <span class="grounding-label">Evidence-Based Guidelines:</span>
-              <div class="sources-pills" id="sources-pills"></div>
-            </div>
-          </div>
-
-          <!-- Section 3: Telemetry & Production Specs -->
-          <div class="telemetry-bar">
-            <div class="tel-item">
-              <span class="tel-label">Latency</span>
-              <span class="tel-value">~3.2 ms</span>
-            </div>
-            <div class="tel-item">
-              <span class="tel-label">DB Engine</span>
-              <span class="tel-value">SQLite B-Tree (0.76ms)</span>
-            </div>
-            <div class="tel-item">
-              <span class="tel-label">Grounding</span>
-              <span class="tel-value">Synthesized / Verified</span>
-            </div>
-          </div>
-
-          <button type="button" class="btn-secondary" id="reset-btn">
-            <span>⟲</span> Run Another Evaluation
-          </button>
-        </div>
-
-        <!-- STATE 4: ERROR -->
-        <div class="state-container state-error" id="state-error" hidden>
-          <div class="error-badge-icon">✕</div>
-          <h3 class="error-title">Inference Encountered an Error</h3>
-          <p class="error-desc" id="error-copy"></p>
-          <button type="button" class="btn-secondary" id="error-retry-btn">Try Again</button>
-        </div>
-
-      </aside>
-
-    </div>
+      </div>
+    </section>
   </main>
 
-  <footer class="app-footer">
-    <p>Student Wellness Signal Predictor • Built with FastAPI, Scikit-Learn (Random Forest 86% R²), SHAP TreeExplainer, and Gemini RAG Advisor.</p>
-  </footer>
+  <!-- Centered Sign in / Create account Dialog -->
+  <div class="dialog-backdrop" id="auth-dialog-backdrop" hidden>
+    <div
+      class="dialog"
+      id="auth-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-dialog-title"
+    >
+      <div class="dialog-header">
+        <h2 class="section-heading" id="auth-dialog-title">Sign in</h2>
+        <button type="button" class="icon-btn" id="auth-dialog-close" aria-label="Close dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
 
-  <script src="script.js"></script>
+      <div class="dialog-tabs" role="tablist">
+        <button type="button" class="tab-btn is-active" id="tab-signin" role="tab" aria-selected="true">Sign in</button>
+        <button type="button" class="tab-btn" id="tab-register" role="tab" aria-selected="false">Create account</button>
+      </div>
+
+      <form id="signin-form" class="dialog-form" novalidate>
+        <div class="field-item">
+          <label for="signin-email">Email</label>
+          <input type="email" id="signin-email" autocomplete="email" required />
+          <span class="field-error" id="err-signin-email" role="alert"></span>
+        </div>
+        <div class="field-item">
+          <label for="signin-password">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="signin-password" autocomplete="current-password" required />
+            <button type="button" class="toggle-pw-btn" data-target="signin-password">Show</button>
+          </div>
+          <span class="field-error" id="err-signin-password" role="alert"></span>
+        </div>
+        <p class="form-error" id="err-signin-general" role="alert"></p>
+        <button type="submit" class="btn-primary">Sign in</button>
+      </form>
+
+      <form id="register-form" class="dialog-form" novalidate hidden>
+        <div class="field-item">
+          <label for="reg-email">Email</label>
+          <input type="email" id="reg-email" autocomplete="email" required />
+          <span class="field-error" id="err-reg-email" role="alert"></span>
+        </div>
+        <div class="field-item">
+          <label for="reg-password">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="reg-password" autocomplete="new-password" minlength="8" required />
+            <button type="button" class="toggle-pw-btn" data-target="reg-password">Show</button>
+          </div>
+          <span class="field-error" id="err-reg-password" role="alert"></span>
+        </div>
+        <div class="field-item">
+          <label class="checkbox-label">
+            <input type="checkbox" id="reg-18-plus" required />
+            <span>I confirm I am 18 or older</span>
+          </label>
+          <span class="field-error" id="err-reg-18-plus" role="alert"></span>
+        </div>
+        <p class="form-error" id="err-reg-general" role="alert"></p>
+        <button type="submit" class="btn-primary">Create account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Plain-language Consent Dialog -->
+  <div class="dialog-backdrop" id="consent-dialog-backdrop" hidden>
+    <div
+      class="dialog"
+      id="consent-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="consent-dialog-title"
+    >
+      <div class="dialog-header">
+        <h2 class="section-heading" id="consent-dialog-title">Save your habit estimates?</h2>
+        <button type="button" class="icon-btn" id="consent-dialog-close" aria-label="Close dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="muted-copy">
+        To save assessments to your account and personalize your three steps, your habit numbers and stress level
+        (never your name or email) may be sent to Gemini. You can withdraw this consent anytime in Account settings.
+      </p>
+      <div class="dialog-footer">
+        <button type="button" class="btn-secondary" id="consent-cancel-btn">Cancel</button>
+        <button type="button" class="btn-primary" id="consent-allow-btn">Allow and save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Settings Dialog -->
+  <div class="dialog-backdrop" id="settings-dialog-backdrop" hidden>
+    <div
+      class="dialog"
+      id="settings-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-dialog-title"
+    >
+      <div class="dialog-header">
+        <h2 class="section-heading" id="settings-dialog-title">Account settings</h2>
+        <button type="button" class="icon-btn" id="settings-dialog-close" aria-label="Close dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="settings-section">
+        <p class="settings-meta" id="settings-account-info"></p>
+        <label class="checkbox-label">
+          <input type="checkbox" id="settings-ai-consent" />
+          <span>Allow saving assessments and AI-tailored steps</span>
+        </label>
+        <p class="muted-copy" id="settings-consent-status"></p>
+      </div>
+
+      <hr class="divider" />
+
+      <form id="delete-account-form" class="dialog-form" novalidate>
+        <p class="settings-danger-title">Delete account</p>
+        <p class="muted-copy">Enter your password to permanently delete your account and saved assessments.</p>
+        <div class="field-item">
+          <label for="delete-password">Password</label>
+          <input type="password" id="delete-password" autocomplete="current-password" required />
+          <span class="field-error" id="err-delete-password" role="alert"></span>
+        </div>
+        <button type="submit" class="btn-danger">Delete my account</button>
+      </form>
+    </div>
+  </div>
+
+
+  <script type="module" src="/js/main.js"></script>
 </body>
-
 </html>

@@ -59,3 +59,42 @@ class HealthResponse(BaseModel):
     database_connected  : bool
     model_loaded        : bool
     timestamp           : datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class RegisterRequest(BaseModel):
+    email      : str  = Field(..., min_length=5, max_length=255)
+    password   : str  = Field(..., min_length=8, max_length=128)
+    timezone   : str  = Field(default="Asia/Kolkata", min_length=2, max_length=64)
+    is_18_plus : bool
+
+
+class LoginRequest(BaseModel):
+    email    : str = Field(..., min_length=5, max_length=255)
+    password : str = Field(..., min_length=1, max_length=128)
+
+
+class UserResponse(BaseModel):
+    id         : int
+    email      : str
+    timezone   : str
+    is_18_plus : bool
+    is_demo    : bool
+    created_at : datetime
+
+
+class ConsentUpdateRequest(BaseModel):
+    type    : Literal["ai_processing", "reminders"]
+    granted : bool
+    version : str = Field(default="1.0", min_length=1, max_length=20)
+
+
+class ConsentResponse(BaseModel):
+    type         : str
+    version      : str
+    active       : bool
+    granted_at   : Optional[datetime] = None
+    withdrawn_at : Optional[datetime] = None
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(..., min_length=1, max_length=128)

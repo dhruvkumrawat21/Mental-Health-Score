@@ -4,6 +4,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+import pytest
+
 _TEST_DB_DIR = tempfile.mkdtemp(prefix="mw_test_")
 _TEST_DB_PATH = str(Path(_TEST_DB_DIR) / "test_wellness.db")
 
@@ -25,3 +27,29 @@ def _cleanup_test_db() -> None:
 
 
 atexit.register(_cleanup_test_db)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _init_test_db():
+    from core.database import run_migrations
+
+    run_migrations()
+
+
+@pytest.fixture(scope="session")
+def shared_shap_service():
+    from services.shap_explainer import ShapExplainerService
+
+    return ShapExplainerService()
+
+
+@pytest.fixture(scope="session")
+def shared_model(shared_shap_service):
+    return shared_shap_service.pipeline
+
+
+@pytest.fixture(scope="session")
+def shared_rag_advisor():
+    from services.rag_advisor import RagAdvisorService
+
+    return RagAdvisorService()
