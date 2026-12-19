@@ -251,7 +251,16 @@ export function initCoachScreen({ auth, scene, show, currentView, formOptions, o
     live.setAttribute("role", "status");
     live.append(el("p", "thinking", "Thinking about your question"));
     try {
-      const res = await sendCoachMessage(text, Object.keys(habits).length ? habits : null, confirm);
+      let res;
+      for (let tries = 0; !res; tries++) {
+        try {
+          res = await sendCoachMessage(text, Object.keys(habits).length ? habits : null, confirm);
+        } catch (err) {
+          // A stopped message may still be finishing on the server
+          if (err.status !== 409 || tries > 3 || stopped) throw err;
+          await wait(3000);
+        }
+      }
       if (res.status === "safety_stopped") {
         live.remove();
         support(res.reply);
@@ -275,7 +284,7 @@ export function initCoachScreen({ auth, scene, show, currentView, formOptions, o
       live.remove();
       const out = run.final_response || {};
       if (run.status === "cancelled") return problem("Stopped. Ask again whenever you like.");
-      if (out.ai_unavailable) return problem("Gemini is not available right now, so I can't answer. The estimate on the My day page still works.");
+      if (out.ai_unavailable && out.prediction?.predicted_score == null) return problem("Gemini is not available right now, so I can't answer. The estimate on the My day page still works.");
       if (run.status === "failed" || !out.reply) return problem("I couldn't finish that. Nothing was changed. Please ask again.");
       habits = { ...habits, ...(out.understood_habits || {}) };
       paintRing();

@@ -192,16 +192,31 @@ def _repair_unanswered_tool_calls(messages: List[BaseMessage]) -> Tuple[List[Bas
     return repaired, added_patches
 
 
-def _slice_recent_messages(messages: List[BaseMessage], max_count: int = MAX_LLM_HISTORY_MESSAGES) -> List[BaseMessage]:
-    """Keeps at most the last max_count messages without separating a tool call from its ToolMessages."""
-    if len(messages) <= max_count:
-        return list(messages)
-    start = len(messages) - max_count
-    # Advance past orphaned ToolMessages at the cut boundary
-    while start < len(messages) and isinstance(messages[start], ToolMessage):
-        start += 1
-    # If the first message is an AIMessage with tool_calls, include its ToolMessages (already after it)
-    return list(messages[start:])
+def _build_llm_history(messages: List[BaseMessage], max_past: int = MAX_LLM_HISTORY_MESSAGES) -> List[BaseMessage]:
+    """
+    Builds a history that Gemini always accepts.
+
+    Gemini rejects a conversation that starts with a tool call, or where a tool result is not right
+    after its call. So earlier turns keep only the question and the final answer, and the current turn
+    (from the latest student message) keeps every tool call with its result.
+    """
+    current_start = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
+
+    past: List[BaseMessage] = []
+    question: Optional[HumanMessage] = None
+    answer: Optional[AIMessage] = None
+    for msg in messages[:current_start] + [HumanMessage(content="")]:
+        if isinstance(msg, HumanMessage):
+            if question is not None and answer is not None:
+                past += [question, answer]
+            question, answer = msg, None
+        elif isinstance(msg, AIMessage) and not getattr(msg, "tool_calls", None):
+            text = _content_to_text(msg.content).strip()
+            if text:
+                answer = AIMessage(content=text)
+
+    current, _ = _repair_unanswered_tool_calls(messages[current_start:])
+    return (past[-max_past:] if max_past > 0 else []) + current
 
 
 def _default_chat_llm(tools: List[Any]) -> Any:
@@ -535,8 +550,7 @@ def run_agent_turn(
             )
             return {"steps": steps, "ai_unavailable": True, "messages": [AIMessage(content=msg)]}
 
-        repaired_msgs, patches = _repair_unanswered_tool_calls(list(state.get("messages", [])))
-        recent_msgs = _slice_recent_messages(repaired_msgs, MAX_LLM_HISTORY_MESSAGES)
+        recent_msgs = _build_llm_history(list(state.get("messages", [])))
 
         known_habits = state.get("habits") or {}
         habits_context = (
@@ -550,7 +564,7 @@ def run_agent_turn(
         for attempt in range(2):
             try:
                 ai_msg = llm.invoke(msgs)
-                return {"steps": steps, "messages": patches + [ai_msg]}
+                return {"steps": steps, "messages": [ai_msg]}
             except Exception as exc:
                 last_err = exc
                 if attempt == 0:
@@ -565,7 +579,7 @@ def run_agent_turn(
             "steps": steps,
             "ai_unavailable": True,
             "errors": list(state.get("errors", [])) + [{"error": "llm_unavailable"}],
-            "messages": patches + [AIMessage(content=msg)],
+            "messages": [AIMessage(content=msg)],
         }
 
     def route_after_agent(state: AgentState) -> Literal["tool_executor", "respond"]:

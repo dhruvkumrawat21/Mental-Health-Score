@@ -2,13 +2,14 @@ import json
 from typing import Any, List
 
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from core.config import SESSION_COOKIE_NAME
 from core.database import SessionLocal
 from main import app
 from models.db_models import AgentRun, Approval, AssessmentRecord, ToolCall
 from services.agent_graph import (
+    _build_llm_history,
     _repair_unanswered_tool_calls,
     get_thread_messages,
     mark_unfinished_runs_failed,
@@ -372,3 +373,76 @@ def test_explain_prediction_enforces_ownership():
 
         assert explain_prediction(db, user_id=uid_a, assessment_id=int(rec.id))["status"] == "success"  # type: ignore[arg-type]
         assert explain_prediction(db, user_id=uid_b, assessment_id=int(rec.id))["status"] == "not_found"  # type: ignore[arg-type]
+
+
+def _tool_turn(n: int) -> List[Any]:
+    call_id = f"past_{n}"
+    return [
+        HumanMessage(content=f"question {n}"),
+        AIMessage(content="", tool_calls=[{"name": "search_guidelines", "args": {"query": "sleep"}, "id": call_id}]),
+        ToolMessage(content="{}", tool_call_id=call_id),
+        AIMessage(content=f"answer {n}"),
+    ]
+
+
+def _assert_gemini_accepts(history: List[Any]) -> None:
+    """Gemini's turn rules: start with the student, and every tool call is followed by its own results."""
+    assert isinstance(history[0], HumanMessage)
+    for i, msg in enumerate(history):
+        calls = getattr(msg, "tool_calls", None) or []
+        if calls:
+            assert isinstance(history[i - 1], (HumanMessage, ToolMessage))
+            answered = [m.tool_call_id for m in history[i + 1:i + 1 + len(calls)] if isinstance(m, ToolMessage)]
+            assert answered == [c["id"] for c in calls]
+
+
+def test_history_stays_valid_for_gemini_in_long_conversations():
+    for past_turns in range(0, 15):
+        messages: List[Any] = [m for n in range(past_turns) for m in _tool_turn(n)]
+        messages += [HumanMessage(content="now")]
+        _assert_gemini_accepts(_build_llm_history(messages))
+        messages += _tool_turn(99)[1:3]
+        history = _build_llm_history(messages)
+        _assert_gemini_accepts(history)
+        assert history[-3].content == "now"
+        assert len(history) <= 12 + 3
+
+
+def test_history_drops_broken_old_turns():
+    broken = _tool_turn(1)[:2]  # tool call that never got a result
+    history = _build_llm_history(broken + _tool_turn(2) + [HumanMessage(content="now")])
+    _assert_gemini_accepts(history)
+    assert [m.content for m in history] == ["question 2", "answer 2", "now"]
+
+
+def test_six_tool_turns_in_one_thread_always_send_valid_history():
+    uid = _create_user("agent_long_chat@example.com")
+    thread_id = f"user-{uid}"
+
+    class _StrictLLM:
+        def invoke(self, messages: Any) -> AIMessage:
+            history = list(messages)[1:]  # skip the system message
+            _assert_gemini_accepts(history)
+            if isinstance(history[-1], ToolMessage):
+                return AIMessage(content="Sleep helps focus.")
+            return AIMessage(
+                content="",
+                tool_calls=[{"name": "search_guidelines", "args": {"query": "sleep"}, "id": f"c{len(history)}"}],
+            )
+
+    for _ in range(6):
+        with SessionLocal() as db:
+            run = AgentRun(user_id=uid, thread_id=thread_id, trigger="chat", status="running")
+            db.add(run)
+            db.commit()
+            resp = run_agent_turn(
+                db,
+                user_id=uid,
+                thread_id=thread_id,
+                run_id=int(run.id),  # type: ignore[arg-type]
+                user_message="Why does sleep matter?",
+                llm_factory=lambda tools: _StrictLLM(),
+                structured_extractor=lambda text: HabitIntakeSchema(intent="question"),
+            )
+        assert resp["reply"] == "Sleep helps focus."
+        assert resp["ai_unavailable"] is False

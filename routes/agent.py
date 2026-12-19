@@ -28,6 +28,12 @@ _MAX_RUN_RESULTS = 200
 _RUN_RESULTS: "OrderedDict[int, Dict[str, Any]]" = OrderedDict()
 _RUN_LOCK = threading.Lock()
 _ACTIVE_USER_RUNS: Dict[int, int] = {}
+_BUSY_MESSAGE = "Your last message is still finishing. Please try again in a few seconds."
+
+
+def _is_user_busy(user_id: int) -> bool:
+    with _RUN_LOCK:
+        return user_id in _ACTIVE_USER_RUNS
 
 
 def _store_run_result(run_id: int, result: Dict[str, Any]) -> None:
@@ -125,18 +131,13 @@ def chat_with_agent(
         }
 
     # 2. Enforce 1 active run per student (including cancelled runs still finishing in background)
-    with _RUN_LOCK:
-        bg_active = user_id in _ACTIVE_USER_RUNS
     active_run = (
         db.query(AgentRun)
         .filter(AgentRun.user_id == user_id, AgentRun.status.in_(["pending", "running"]))
         .first()
     )
-    if bg_active or active_run is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Another coach request is already running.",
-        )
+    if active_run is not None or _is_user_busy(user_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_BUSY_MESSAGE)
 
     # 3. Enforce daily cap: 50 messages a day per student
     day_ago = datetime.now(timezone.utc) - timedelta(days=1)
@@ -151,18 +152,28 @@ def chat_with_agent(
             detail="Daily coach limit (50 messages) reached. Try again tomorrow.",
         )
 
-    thread_id = f"user-{user_id}"
-    run = AgentRun(
-        user_id=user_id,
-        thread_id=thread_id,
-        trigger="chat",
-        status="running",
-    )
-    db.add(run)
-    db.commit()
-    db.refresh(run)
+    # Claim the student's slot in one step, so two quick clicks cannot both start a run
+    with _RUN_LOCK:
+        if user_id in _ACTIVE_USER_RUNS:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_BUSY_MESSAGE)
+        _ACTIVE_USER_RUNS[user_id] = 0
 
-    run_id = int(run.id)  # type: ignore[arg-type]
+    thread_id = f"user-{user_id}"
+    try:
+        run = AgentRun(
+            user_id=user_id,
+            thread_id=thread_id,
+            trigger="chat",
+            status="running",
+        )
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+        run_id = int(run.id)  # type: ignore[arg-type]
+    except Exception:
+        with _RUN_LOCK:
+            _ACTIVE_USER_RUNS.pop(user_id, None)
+        raise
     with _RUN_LOCK:
         _ACTIVE_USER_RUNS[user_id] = run_id
 
@@ -281,6 +292,8 @@ def clear_current_thread(
     user: User = Depends(get_current_user),
     _: None = Depends(verify_same_origin),
 ):
+    if _is_user_busy(int(user.id)):  # type: ignore[arg-type]
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_BUSY_MESSAGE)
     thread_id = f"user-{user.id}"
     delete_thread_checkpoints(thread_id)
     return {"status": "cleared", "thread_id": thread_id}
