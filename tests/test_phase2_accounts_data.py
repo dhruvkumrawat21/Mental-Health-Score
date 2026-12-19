@@ -1,6 +1,6 @@
 import shutil
 import sqlite3
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,6 +10,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.schema import CreateTable
 
+from core.clock import student_today_for_user
 from core.config import BASE_DIR, SESSION_COOKIE_NAME
 from core.database import SessionLocal, run_migrations
 from main import app
@@ -226,13 +227,15 @@ def test_plan_versioning_stale_approval_idempotency_and_adherence():
         assert active_pair is not None and active_pair[0].id == p2.id
         assert len(list_user_plans(db, u1_id)) == 2
 
+        today = student_today_for_user(db, u1_id)
+
         # Check-in on superseded plan's task is rejected
         with pytest.raises(ValueError, match="active plan"):
             record_checkin(
                 db,
                 user_id=u1_id,
                 task_id=int(t1[0].id),
-                checkin_date=date.today(),
+                checkin_date=today,
                 status="done",
             )
 
@@ -243,7 +246,7 @@ def test_plan_versioning_stale_approval_idempotency_and_adherence():
                 db,
                 user_id=u1_id,
                 task_id=task_id,
-                checkin_date=date.today() + timedelta(days=1),
+                checkin_date=today + timedelta(days=1),
                 status="done",
             )
 
@@ -252,7 +255,7 @@ def test_plan_versioning_stale_approval_idempotency_and_adherence():
             db,
             user_id=u1_id,
             task_id=task_id,
-            checkin_date=date.today() - timedelta(days=1),
+            checkin_date=today - timedelta(days=1),
             status="done",
             idempotency_key="chk-1",
         )
@@ -260,7 +263,7 @@ def test_plan_versioning_stale_approval_idempotency_and_adherence():
             db,
             user_id=u1_id,
             task_id=task_id,
-            checkin_date=date.today(),
+            checkin_date=today,
             status="missed",
             obstacle="no_time",
             idempotency_key="chk-2",
