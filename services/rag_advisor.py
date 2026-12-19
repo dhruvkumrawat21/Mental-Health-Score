@@ -5,12 +5,13 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from core.config import BASE_DIR, GEMINI_API_KEY
+from core.config import BASE_DIR
 from models.schemas import ActionItem, WellnessActionPlan
+from services.llm_client import LLMClient, get_default_llm_client
+from services.thresholds import HIGH_UNLOCKS_THRESHOLD, classify_risk_level
 
 logger = logging.getLogger(__name__)
 
@@ -37,12 +38,6 @@ METRIC_QUERY_TERMS = {
     "Social_Media_Profile": "social media platform usage comparison digital hygiene",
 }
 
-STOPWORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have",
-    "how", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "their",
-    "this", "to", "was", "with", "your", "you", "they", "them", "these", "those",
-}
-
 
 class RagAdvisorService:
     """
@@ -65,6 +60,7 @@ class RagAdvisorService:
         guidelines_path: Path = GUIDELINES_PATH,
         chunk_size_words: int = 65,
         chunk_overlap_words: int = 15,
+        llm_client: Optional[LLMClient] = None,
     ):
         if not os.path.exists(guidelines_path):
             raise FileNotFoundError(f"Guidelines knowledge base not found at {guidelines_path}")
@@ -72,6 +68,7 @@ class RagAdvisorService:
         self.guidelines_path = Path(guidelines_path)
         self.chunk_size_words = chunk_size_words
         self.chunk_overlap_words = chunk_overlap_words
+        self.llm_client = llm_client
 
         self.guidelines: List[Dict[str, Any]] = self._load_documents(self.guidelines_path)
         self.chunks: List[Dict[str, Any]] = self._split_into_chunks(self.guidelines)
@@ -142,6 +139,8 @@ class RagAdvisorService:
         field = rule.get("field")
         op = rule.get("op")
         target_val = rule.get("value")
+        if not isinstance(field, str) or target_val is None:
+            return False
 
         val = score if field == "score" else student_data.get(field)
         if val is None:
@@ -153,7 +152,7 @@ class RagAdvisorService:
             return float(val) > float(target_val)
         if op == "gte":
             return float(val) >= float(target_val)
-        if op == "in":
+        if op == "in" and isinstance(target_val, (list, tuple, set)):
             return val in target_val
         return False
 
@@ -174,7 +173,7 @@ class RagAdvisorService:
         # Add structured behavioral signals from student profile
         if float(student_data.get("sleep_hours_per_night", 7.0)) < 6.5:
             parts.append(METRIC_QUERY_TERMS["Sleep_Hours_Per_Night"])
-        if int(student_data.get("daily_unlocks", 50)) > 70:
+        if int(student_data.get("daily_unlocks", 50)) > HIGH_UNLOCKS_THRESHOLD:
             parts.append(METRIC_QUERY_TERMS["Daily_Unlocks"])
         if float(student_data.get("avg_daily_usage_hours", 3.0)) > 4.5:
             parts.append(METRIC_QUERY_TERMS["Avg_Daily_Usage_Hours"])
@@ -296,7 +295,7 @@ Student Profile:
 Top ML Explainability Drivers (SHAP):
 {shap_context}
 
-Ground-truth clinical guidelines context (ranked 1 to 3 by priority):
+Ground-truth wellness guidelines context (ranked 1 to 3 by priority):
 {context_text}
 
 Task:
@@ -329,32 +328,6 @@ Rules: Use ONLY facts grounded in the 3 protocols above. Do NOT invent medical d
         return summary, clean_steps
 
     @staticmethod
-    def compute_grounding_score(summary: str, retrieved: List[Dict[str, Any]], student_data: Dict[str, Any]) -> float:
-        """
-        Lightweight anti-hallucination grounding score (0.0 to 1.0):
-        Measures how well content keywords in the generated summary map back to the
-        retrieved guidelines and student behavioral profile.
-        """
-        summary_tokens = {
-            tok for tok in re.findall(r"[a-z]{4,}", summary.lower()) if tok not in STOPWORDS
-        }
-        if not summary_tokens:
-            return 0.0
-
-        context_blob = " ".join(
-            f"{g['title']} {g['guideline_text']} {g['recommendation']} {g['category'].replace('_', ' ')}"
-            for g in retrieved
-        ).lower()
-        context_blob += " score wellness student sleep screen unlocks stress physical activity study habits recovery"
-        context_blob += f" {student_data.get('stress_level', '').lower()}"
-
-        context_tokens = {
-            tok for tok in re.findall(r"[a-z]{4,}", context_blob) if tok not in STOPWORDS
-        }
-        overlap = summary_tokens & context_tokens
-        return round(min(1.0, len(overlap) / max(1, min(len(summary_tokens), 12))), 2)
-
-    @staticmethod
     def _passes_safety_guardrails(summary: str) -> bool:
         lowered = summary.lower()
         if not lowered.strip():
@@ -372,14 +345,11 @@ Rules: Use ONLY facts grounded in the 3 protocols above. Do NOT invent medical d
         Retrieves SHAP-prioritized protocols and synthesizes an empathetic 2-sentence
         summary grounded strictly in the retrieved context, with a zero-failure fallback.
         """
-        risk_level = (
-            "Severe" if score < 4.5 else
-            ("High" if score < 6.0 else
-             ("Moderate" if score < 7.5 else "Thriving"))
-        )
+        risk_level = classify_risk_level(score)
 
         retrieved = self.retrieve_guidelines(student_data, score, shap_contributions=shap_contributions)
         sources = [f"{g['title']} ({g['evidence_source']})" for g in retrieved]
+        cited_source_ids = [g["id"] for g in retrieved]
         action_items = [
             ActionItem(
                 step_number=idx,
@@ -390,24 +360,18 @@ Rules: Use ONLY facts grounded in the 3 protocols above. Do NOT invent medical d
             for idx, g in enumerate(retrieved, start=1)
         ]
 
-        # 1. Try Gemini GenAI synthesis when API Key is configured
-        if GEMINI_API_KEY and len(GEMINI_API_KEY.strip()) > 10:
+        # 1. Try Gemini GenAI synthesis via services/llm_client.py
+        client = self.llm_client if self.llm_client is not None else get_default_llm_client()
+        if client is not None:
             try:
-                import google.generativeai as genai
-
-                genai.configure(api_key=GEMINI_API_KEY)
-                model = genai.GenerativeModel("gemini-flash-lite-latest")
                 prompt = self._build_prompt(student_data, score, risk_level, retrieved, shap_contributions)
-
-                response = model.generate_content(
+                raw_text = client.generate_text(
                     prompt,
-                    generation_config={
-                        "temperature": 0.2,
-                        "max_output_tokens": 450,
-                        "response_mime_type": "application/json",
-                    },
+                    temperature=0.2,
+                    max_output_tokens=450,
+                    response_mime_type="application/json",
                 )
-                parsed = self._parse_gemini_json(response.text, expected_steps=len(retrieved))
+                parsed = self._parse_gemini_json(raw_text, expected_steps=len(retrieved)) if raw_text else None
                 if parsed is not None:
                     raw_summary, tailored_steps = parsed
                     clean_summary = raw_summary[:800].rsplit(" ", 1)[0] + "..." if len(raw_summary) > 800 else raw_summary
@@ -425,16 +389,14 @@ Rules: Use ONLY facts grounded in the 3 protocols above. Do NOT invent medical d
                             )
                             for idx, (g, step_text) in enumerate(zip(retrieved, tailored_steps), start=1)
                         ]
-                        combined_text = clean_summary + " " + " ".join(tailored_steps)
-                        grounding = self.compute_grounding_score(combined_text, retrieved, student_data)
                         return WellnessActionPlan(
                             risk_level=risk_level,
                             clinical_summary=clean_summary,
                             grounded_guidelines=sources,
+                            cited_source_ids=cited_source_ids,
                             action_items=personalized_items,
                             advisor_type="Google Gemini LLM + SHAP-RAG (Live)",
                             retrieval_method="SHAP-Ranked Hybrid Vector RAG (TF-IDF + Metadata)",
-                            grounding_score=grounding,
                         )
                 logger.warning("Gemini output failed JSON/safety checks; switching to grounded fallback.")
             except Exception as exc:
@@ -443,18 +405,17 @@ Rules: Use ONLY facts grounded in the 3 protocols above. Do NOT invent medical d
         # 2. Deterministic Grounded RAG Fallback
         primary_topic = retrieved[0]["title"]
         summary = (
-            f"Student exhibits a wellness score of {score:.2f}/10 (Risk Category: {risk_level}), "
+            f"Student exhibits a wellness estimate of {score:.2f}/10 (Risk Category: {risk_level}), "
             f"with SHAP-prioritized focus on {primary_topic} and daily behavioral balance. "
             f"Following the top three evidence-based protocols below directly targets your highest-impact habits."
         )
-        grounding = self.compute_grounding_score(summary, retrieved, student_data)
 
         return WellnessActionPlan(
             risk_level=risk_level,
             clinical_summary=summary,
             grounded_guidelines=sources,
+            cited_source_ids=cited_source_ids,
             action_items=action_items,
-            advisor_type="SHAP-RAG Clinical Protocol Engine (Ground-Truth)",
+            advisor_type="SHAP-RAG Wellness Protocol Engine (Ground-Truth)",
             retrieval_method="SHAP-Ranked Hybrid Vector RAG (TF-IDF + Metadata)",
-            grounding_score=grounding,
         )

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import Column, Integer, Float, String, DateTime, Index
 from core.database import Base
 
@@ -10,7 +10,7 @@ class AssessmentRecord(Base):
     __tablename__ = "wellness_assessments"
 
     id                      = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    created_at              = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at              = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     age                     = Column(Integer, nullable=False)
     gender                  = Column(String(20), nullable=False)
     country                 = Column(String(50), nullable=False)
@@ -28,7 +28,7 @@ class AssessmentRecord(Base):
     predicted_score         = Column(Float, nullable=False, index=True)
     risk_level              = Column(String(20), nullable=False, index=True)
 
-    # Composite B-Tree Indexes for State Street query performance tuning requirements:
+    # Composite B-Tree Indexes for query performance tuning:
     # 1. Speeds up historical date range queries filtered by risk level
     # 2. Speeds up score range queries filtered by stress level
     __table_args__ = (
@@ -39,12 +39,12 @@ class AssessmentRecord(Base):
 
 class SecurityAuditLog(Base):
     """
-    Tracks API access, client IP, endpoints, and status codes for cybersecurity monitoring.
+    Tracks API access, client IP, endpoints, and status codes for security monitoring.
     """
     __tablename__ = "security_audit_logs"
 
     id          = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    timestamp   = Column(DateTime, default=datetime.utcnow, index=True)
+    timestamp   = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     client_ip   = Column(String(50), nullable=False)
     endpoint    = Column(String(100), nullable=False)
     method      = Column(String(10), nullable=False)

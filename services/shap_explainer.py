@@ -1,16 +1,16 @@
 import os
 import joblib
 import pandas as pd
-import numpy as np
 import shap
-from typing import List, Dict, Any
+from typing import List, Literal
 from core.config import MODEL_PATH
 from models.schemas import FeatureContribution
+from services.thresholds import HIGH_UNLOCKS_THRESHOLD
 
 class ShapExplainerService:
     """
     Computes local feature attributions using SHAP TreeExplainer on Random Forest.
-    Fulfills State Street requirements for Explainable AI (XAI) and model transparency.
+    Provides transparent per-feature impact breakdowns for each wellness estimate.
     """
     def __init__(self, model_path: str = MODEL_PATH):
         if not os.path.exists(model_path):
@@ -79,46 +79,50 @@ class ShapExplainerService:
             if abs(impact_pts) < 0.01:
                 continue
 
-            direction = "positive" if impact_pts > 0 else "negative"
+            direction: Literal["positive", "negative", "neutral"] = (
+                "positive" if impact_pts > 0 else "negative"
+            )
 
             if feat == "Sleep_Hours_Per_Night":
                 insight = (
-                    f"Healthy sleep of {row['Sleep_Hours_Per_Night']} hrs supported emotional stability (+{impact_pts} pts)"
-                    if impact_pts > 0 else
-                    f"Low sleep duration of {row['Sleep_Hours_Per_Night']} hrs created cognitive fatigue ({impact_pts} pts)"
+                    f"Sleep of {row['Sleep_Hours_Per_Night']} hrs/night "
+                    f"shifted the estimate by {impact_pts:+} pts."
                 )
             elif feat == "Daily_Unlocks":
+                unlocks = int(row['Daily_Unlocks'])
+                dataset_note = (
+                    f"above dataset 75th percentile of {HIGH_UNLOCKS_THRESHOLD}"
+                    if unlocks > HIGH_UNLOCKS_THRESHOLD
+                    else f"within dataset 75th percentile of {HIGH_UNLOCKS_THRESHOLD}"
+                )
                 insight = (
-                    f"Controlled phone check-ins ({row['Daily_Unlocks']} unlocks) helped sustain focus (+{impact_pts} pts)"
-                    if impact_pts > 0 else
-                    f"Frequent phone unlocks ({row['Daily_Unlocks']} times/day) fragmented attention ({impact_pts} pts)"
+                    f"Daily phone unlocks of {unlocks} ({dataset_note}) "
+                    f"shifted the estimate by {impact_pts:+} pts."
                 )
             elif feat == "Avg_Daily_Usage_Hours":
                 insight = (
-                    f"Balanced screen time ({row['Avg_Daily_Usage_Hours']} hrs) kept cognitive load low (+{impact_pts} pts)"
-                    if impact_pts > 0 else
-                    f"High screen time ({row['Avg_Daily_Usage_Hours']} hrs) increased digital fatigue ({impact_pts} pts)"
+                    f"Daily screen time of {row['Avg_Daily_Usage_Hours']} hrs "
+                    f"shifted the estimate by {impact_pts:+} pts."
                 )
             elif feat == "Physical_Activity_Hours":
                 insight = (
-                    f"Regular exercise ({row['Physical_Activity_Hours']} hrs/day) released neurotrophic benefits (+{impact_pts} pts)"
-                    if impact_pts > 0 else
-                    f"Sedentary routine ({row['Physical_Activity_Hours']} hrs activity) limited dopamine rebalancing ({impact_pts} pts)"
+                    f"Physical activity of {row['Physical_Activity_Hours']} hrs/day "
+                    f"shifted the estimate by {impact_pts:+} pts."
                 )
             elif feat == "Stress_Level":
                 insight = (
-                    f"Reported {row['Stress_Level']} stress level was managed well (+{impact_pts} pts)"
-                    if impact_pts > 0 else
-                    f"Elevated stress ({row['Stress_Level']}) added substantial mental strain ({impact_pts} pts)"
+                    f"Stress level ({row['Stress_Level']}) "
+                    f"shifted the estimate by {impact_pts:+} pts."
                 )
             elif feat == "Study_Hours":
                 insight = (
-                    f"Structured academic study ({row['Study_Hours']} hrs) provided productive structure (+{impact_pts} pts)"
-                    if impact_pts > 0 else
-                    f"Study hours ({row['Study_Hours']} hrs) placed strain on work-rest balance ({impact_pts} pts)"
+                    f"Study time of {row['Study_Hours']} hrs/day "
+                    f"shifted the estimate by {impact_pts:+} pts."
                 )
+            elif feat == "Age":
+                insight = f"Age ({int(row['Age'])} yrs) shifted the estimate by {impact_pts:+} pts."
             else:
-                insight = f"{feat.replace('_', ' ')} contributed {impact_pts:+} pts to baseline wellness score."
+                insight = f"{feat.replace('_', ' ')} shifted the estimate by {impact_pts:+} pts."
 
             contributions.append(FeatureContribution(
                 feature=feat,

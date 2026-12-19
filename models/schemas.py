@@ -1,6 +1,6 @@
 from typing import List, Optional, Literal
 from pydantic import BaseModel, Field
-from datetime import datetime
+from datetime import datetime, timezone
 
 class StudentData(BaseModel):
     age                     : int   = Field(..., ge=10, le=100, description="Student age between 10 and 100")
@@ -35,16 +35,17 @@ class WellnessActionPlan(BaseModel):
     risk_level          : str
     clinical_summary    : str
     grounded_guidelines : List[str]
+    cited_source_ids    : List[str] = Field(default_factory=list)
     action_items        : List[ActionItem]
     advisor_type        : str
     retrieval_method    : str = "SHAP-Ranked Hybrid Vector RAG"
-    grounding_score     : Optional[float] = None
 
 
 class PredictionResponse(BaseModel):
     predicted_mental_health_score: float
     risk_level                  : str
     assessment_id               : Optional[int] = None
+    range_warnings              : List[str] = Field(default_factory=list)
     feature_contributions       : List[FeatureContribution]
     wellness_action_plan        : WellnessActionPlan
     model_version               : str = "2.0.0-regularized"
@@ -57,4 +58,4 @@ class HealthResponse(BaseModel):
     environment         : str
     database_connected  : bool
     model_loaded        : bool
-    timestamp           : datetime = Field(default_factory=datetime.utcnow)
+    timestamp           : datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

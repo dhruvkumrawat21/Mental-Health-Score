@@ -69,7 +69,7 @@
   // ---------------------------------------------------------
   function drawTicks() {
     document.querySelectorAll(".gauge-ticks").forEach((g) => {
-      g.innerHTML = "";
+      g.replaceChildren();
       const cx = 120, cy = 130, rOuter = 90, rInner = 80;
       for (let i = 0; i <= 10; i += 2) {
         const angle = Math.PI - (i / 10) * Math.PI;
@@ -148,7 +148,7 @@
       most_used_platform: "YouTube",
       purpose_of_use: "Education",
       avg_daily_usage_hours: 2.5,
-      daily_unlocks: 35,
+      daily_unlocks: 70,
       study_hours: 5.5,
       physical_activity_hours: 1.5,
       sleep_hours_per_night: 8.0,
@@ -175,7 +175,7 @@
       academic_level: "Undergraduate",
       most_used_platform: "TikTok",
       purpose_of_use: "Entertainment",
-      avg_daily_usage_hours: 9.0,
+      avg_daily_usage_hours: 8.5,
       daily_unlocks: 120,
       study_hours: 2.5,
       physical_activity_hours: 0.5,
@@ -322,7 +322,7 @@
     });
 
     // 1. Render SHAP Explainable AI diagnostics
-    shapItemsEl.innerHTML = "";
+    shapItemsEl.replaceChildren();
     if (Array.isArray(data.feature_contributions)) {
       data.feature_contributions.forEach((item) => {
         const div = document.createElement("div");
@@ -332,16 +332,28 @@
         const barPct = Math.min(100, Math.max(18, Math.round(Math.abs(points) * 55)));
         const tagClass = isNeg ? "negative" : "positive";
 
-        div.innerHTML = `
-          <div class="shap-top-row">
-            <span class="shap-feature-title">${item.feature || "Factor"}</span>
-            <span class="shap-tag ${tagClass}">${points > 0 ? "+" : ""}${points.toFixed(2)} pts</span>
-          </div>
-          <div class="shap-progress-track">
-            <div class="shap-progress-bar ${tagClass}" style="width: ${barPct}%"></div>
-          </div>
-          <p class="shap-desc">${item.insight}</p>
-        `;
+        const topRow = document.createElement("div");
+        topRow.className = "shap-top-row";
+        const featTitle = document.createElement("span");
+        featTitle.className = "shap-feature-title";
+        featTitle.textContent = item.feature || "Factor";
+        const tag = document.createElement("span");
+        tag.className = `shap-tag ${tagClass}`;
+        tag.textContent = `${points > 0 ? "+" : ""}${points.toFixed(2)} pts`;
+        topRow.append(featTitle, tag);
+
+        const track = document.createElement("div");
+        track.className = "shap-progress-track";
+        const bar = document.createElement("div");
+        bar.className = `shap-progress-bar ${tagClass}`;
+        bar.style.width = `${barPct}%`;
+        track.appendChild(bar);
+
+        const desc = document.createElement("p");
+        desc.className = "shap-desc";
+        desc.textContent = item.insight || "";
+
+        div.append(topRow, track, desc);
         shapItemsEl.appendChild(div);
       });
     }
@@ -350,22 +362,31 @@
     const plan = data.wellness_action_plan;
     if (plan) {
       advisorTitleEl.textContent = `Action Plan (${plan.advisor_type || "RAG Advisor"})`;
-      ragSummaryTextEl.textContent = plan.clinical_summary || "";
+      const warningPrefix = Array.isArray(data.range_warnings) && data.range_warnings.length > 0
+        ? `Note: ${data.range_warnings.join(" ")} `
+        : "";
+      ragSummaryTextEl.textContent = `${warningPrefix}${plan.clinical_summary || ""}`;
 
-      actionStepsEl.innerHTML = "";
+      actionStepsEl.replaceChildren();
       if (Array.isArray(plan.action_items)) {
         plan.action_items.forEach((act) => {
           const s = document.createElement("div");
           s.className = "step-box";
-          s.innerHTML = `
-            <div class="step-box-title">Step ${act.step_number}: ${act.title}</div>
-            <div class="step-box-body">${act.recommendation}</div>
-          `;
+
+          const stepTitle = document.createElement("div");
+          stepTitle.className = "step-box-title";
+          stepTitle.textContent = `Step ${act.step_number}: ${act.title || ""}`;
+
+          const stepBody = document.createElement("div");
+          stepBody.className = "step-box-body";
+          stepBody.textContent = act.recommendation || "";
+
+          s.append(stepTitle, stepBody);
           actionStepsEl.appendChild(s);
         });
       }
 
-      sourcesPillsEl.innerHTML = "";
+      sourcesPillsEl.replaceChildren();
       if (Array.isArray(plan.grounded_guidelines)) {
         plan.grounded_guidelines.forEach((src) => {
           const pill = document.createElement("span");

@@ -1,14 +1,14 @@
-import os
-import joblib
 import pandas as pd
-from datetime import datetime
-from fastapi import FastAPI, Depends, Request, HTTPException, status
+from datetime import datetime, timezone
+from typing import Optional, cast
+from fastapi import FastAPI, Depends, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.orm import Session
 
-from core.config import ALLOWED_ORIGINS, MODEL_PATH
+from core.config import ALLOWED_ORIGINS, APP_ENV, MODEL_PATH
 from core.database import get_db
 from core.security import limiter, verify_api_key
 from models.db_models import AssessmentRecord, SecurityAuditLog
@@ -16,12 +16,11 @@ from models.schemas import (
     StudentData,
     PredictionResponse,
     HealthResponse,
-    FeatureContribution,
-    WellnessActionPlan
 )
 from services.sql_benchmark import init_db, run_query_plan_benchmark
 from services.shap_explainer import ShapExplainerService
 from services.rag_advisor import RagAdvisorService
+from services.thresholds import check_training_range_warnings, classify_risk_level
 
 # Initialize Database Tables
 init_db()
@@ -41,7 +40,7 @@ app = FastAPI(
 
 # Connect SlowAPI Rate Limiter
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
 # CORS Middleware
 app.add_middleware(
@@ -55,8 +54,7 @@ app.add_middleware(
 @app.middleware("http")
 async def audit_logging_middleware(request: Request, call_next):
     """
-    Cybersecurity audit logging middleware: logs client IP, request path, and status code.
-    Fulfills State Street JD security monitoring requirement.
+    Security audit logging middleware: logs client IP, request path, and status code.
     """
     response = await call_next(request)
     try:
@@ -75,8 +73,6 @@ async def audit_logging_middleware(request: Request, call_next):
         pass
     return response
 
-
-from fastapi.responses import FileResponse
 
 @app.get("/", include_in_schema=False)
 def serve_home():
@@ -118,10 +114,10 @@ def health_check(db: Session = Depends(get_db)):
         status="healthy" if db_ok and model is not None else "degraded",
         service="student-wellness-intelligence-api",
         version="2.0.0",
-        environment="production",
+        environment=APP_ENV,
         database_connected=db_ok,
         model_loaded=model is not None,
-        timestamp=datetime.utcnow()
+        timestamp=datetime.now(timezone.utc)
     )
 
 
@@ -132,7 +128,7 @@ def predict_and_diagnose(request: Request, data: StudentData, db: Session = Depe
     Full-lifecycle predictive assessment:
     1. Computes ML prediction from regularized Random Forest model.
     2. Runs SHAP TreeExplainer for feature attribution (Explainable AI).
-    3. Runs RAG advisor engine to retrieve clinical protocols and generate action plan.
+    3. Runs RAG advisor engine to retrieve wellness protocols and generate action plan.
     4. Persists assessment with indexed metadata in SQL database.
     """
     country_group = data.country if data.country in top_countries else "Other"
@@ -156,12 +152,7 @@ def predict_and_diagnose(request: Request, data: StudentData, db: Session = Depe
     # 1. Model Prediction (Scale 1.0 - 10.0)
     raw_pred = float(model.predict(input_df)[0])
     bounded_score = round(max(1.0, min(10.0, raw_pred)), 2)
-
-    risk_level = (
-        "Severe" if bounded_score < 4.5 else
-        ("High" if bounded_score < 6.0 else
-         ("Moderate" if bounded_score < 7.5 else "Thriving"))
-    )
+    risk_level = classify_risk_level(bounded_score)
 
     # 2. Explainable AI: SHAP Feature Attribution
     feature_contributions = shap_service.explain_instance(input_df)
@@ -176,6 +167,7 @@ def predict_and_diagnose(request: Request, data: StudentData, db: Session = Depe
         'study_hours': data.study_hours,
         'stress_level': data.stress_level
     }
+    range_warnings = check_training_range_warnings(student_dict)
     action_plan = rag_service.generate_plan(
         student_dict,
         score=bounded_score,
@@ -206,7 +198,8 @@ def predict_and_diagnose(request: Request, data: StudentData, db: Session = Depe
     return PredictionResponse(
         predicted_mental_health_score=bounded_score,
         risk_level=risk_level,
-        assessment_id=record.id,
+        assessment_id=cast(Optional[int], record.id),
+        range_warnings=range_warnings,
         feature_contributions=feature_contributions,
         wellness_action_plan=action_plan,
         model_version="2.0.0-regularized"
@@ -223,9 +216,14 @@ def get_sql_benchmark(iterations: int = 30, api_key: str = Depends(verify_api_ke
 
 
 @app.get("/api/assessments/recent", tags=["Performance & Governance"])
-def get_recent_assessments(limit: int = 10, db: Session = Depends(get_db)):
+def get_recent_assessments(
+    limit: int = Query(default=10, ge=1, le=50),
+    api_key: str = Depends(verify_api_key),
+    db: Session = Depends(get_db),
+):
     """
     Fetches recent assessments leveraging the B-Tree index on created_at.
+    Protected by admin API key until user accounts are added in Phase 2.
     """
     records = (
         db.query(AssessmentRecord)

@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
-from core.config import GEMINI_API_KEY
+from services.llm_client import LLMClient, get_default_llm_client
 from services.rag_advisor import RagAdvisorService
 from services.shap_explainer import ShapExplainerService
 
@@ -92,22 +92,25 @@ def _to_dataframe(student: Dict[str, Any]) -> pd.DataFrame:
     }])
 
 
-def llm_judge_faithfulness(summary: str, retrieved_docs: List[Dict[str, Any]]) -> Optional[float]:
-    """Optional LLM-as-a-Judge check (0.0 to 1.0) when GEMINI_API_KEY is configured."""
-    if not GEMINI_API_KEY or len(GEMINI_API_KEY.strip()) <= 10:
+def llm_judge_faithfulness(
+    summary: str,
+    retrieved_docs: List[Dict[str, Any]],
+    llm_client: Optional[LLMClient] = None,
+) -> Optional[float]:
+    """Optional LLM-as-a-Judge check (0.0 to 1.0) via services/llm_client.py."""
+    client = llm_client if llm_client is not None else get_default_llm_client()
+    if client is None:
         return None
     try:
-        import google.generativeai as genai
-
-        genai.configure(api_key=GEMINI_API_KEY)
-        model = genai.GenerativeModel("gemini-flash-lite-latest")
         context = "\n".join(f"- {d['title']}: {d['guideline_text']} {d['recommendation']}" for d in retrieved_docs)
         judge_prompt = (
             "Score faithfulness of the Summary against the Context from 0.0 to 1.0.\n"
             f"Context:\n{context}\n\nSummary:\n{summary}\n\n"
             "Return ONLY JSON like {\"faithfulness\": 0.95}."
         )
-        raw = model.generate_content(judge_prompt, generation_config={"temperature": 0.0}).text
+        raw = client.generate_text(judge_prompt, temperature=0.0, max_output_tokens=100)
+        if not raw:
+            return None
         match = re.search(r"0?\.\d+|1\.0", raw)
         return round(float(match.group(0)), 2) if match else None
     except Exception:
@@ -149,11 +152,11 @@ def evaluate_rag_pipeline(use_llm_judge: bool = False) -> Dict[str, Any]:
         else:
             shap_aligned = case["expected_top_metric"] in retrieved_metrics
 
-        # 3. Faithfulness & Safety (covers both clinical summary and personalized steps)
-        grounding = plan.grounding_score if plan.grounding_score is not None else 0.0
+        # 3. Safety & Source IDs (covers both summary and personalized steps)
         safety_ok = rag_service._passes_safety_guardrails(plan.clinical_summary) and all(
             rag_service._passes_safety_guardrails(item.recommendation) for item in plan.action_items
         )
+        source_ids_ok = len(plan.cited_source_ids) == len(plan.action_items) and len(plan.cited_source_ids) > 0
         summary_lower = plan.clinical_summary.lower()
         topic_keywords = ("sleep", "screen", "unlock", "stress", "exercise", "activity", "study", "resilience", "wellness", "score")
         relevance_ok = (
@@ -174,9 +177,10 @@ def evaluate_rag_pipeline(use_llm_judge: bool = False) -> Dict[str, Any]:
             "predicted_score": score,
             "risk_level": plan.risk_level,
             "retrieved_ids": retrieved_ids,
+            "cited_source_ids": plan.cited_source_ids,
             "hit_at_3": hit_at_3,
             "shap_aligned": shap_aligned,
-            "grounding_score": grounding,
+            "source_ids_ok": source_ids_ok,
             "llm_judge_faithfulness": judge_score,
             "safety_ok": safety_ok,
             "relevance_ok": relevance_ok,
@@ -188,7 +192,7 @@ def evaluate_rag_pipeline(use_llm_judge: bool = False) -> Dict[str, Any]:
         "total_cases": n,
         "retrieval_hit_at_3": round(sum(r["hit_at_3"] for r in results) / n, 2),
         "shap_alignment_rate": round(sum(r["shap_aligned"] for r in results) / n, 2),
-        "avg_grounding_score": round(sum(r["grounding_score"] for r in results) / n, 2),
+        "source_ids_present_rate": round(sum(r["source_ids_ok"] for r in results) / n, 2),
         "safety_pass_rate": round(sum(r["safety_ok"] for r in results) / n, 2),
         "relevance_pass_rate": round(sum(r["relevance_ok"] for r in results) / n, 2),
         "cases": results,

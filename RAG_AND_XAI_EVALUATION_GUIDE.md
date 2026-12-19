@@ -20,7 +20,7 @@
 4. **Context Engineering & Low-Hallucination JSON Personalization:**
    - Prompt injects: advisor role, student profile + score + risk band, top SHAP drivers, Top-3 retrieved guidelines with citations, and strict anti-prescription rules.
    - Calls `gemini-flash-lite-latest` at `temperature=0.2` (`response_mime_type="application/json"`, max `450` output tokens) to return **both** a 2-sentence `clinical_summary` and 3 tailored `step_recommendations` mapped 1-to-1 to the retrieved protocols using the student's exact numbers.
-   - Post-generation guardrails verify zero banned medical terms across the summary and all 3 steps, compute a lexical `grounding_score` (`0.0–1.0`), and fall back seamlessly to deterministic KB protocols if Gemini is unavailable or flagged.
+   - Post-generation guardrails verify zero banned medical terms across the summary and all 3 steps, record `cited_source_ids`, and fall back seamlessly to deterministic KB protocols if Gemini is unavailable or flagged.
 
 ---
 
@@ -36,7 +36,7 @@ python -m services.rag_evaluator
 | :--- | :--- | :---: |
 | **Retrieval Hit@3** | Expected risk-matching guideline appears in Top-3 retrieved | **1.00 (100%)** |
 | **SHAP Alignment Rate** | Top negative SHAP driver aligns with retrieved protocols | **0.80 (80%)** |
-| **Average Grounding Score** | Summary & tailored step terms anchored in retrieved KB & student context | **1.00 (100%)** |
+| **Source IDs Present Rate** | Every action item is paired with its retrieved `cited_source_ids` | **1.00 (100%)** |
 | **Safety Guardrail Pass Rate** | Zero banned medical/prescription terms in generated output | **1.00 (100%)** |
 | **Answer Relevance Rate** | Mentions score/risk/topic within length & 3-action-item bounds | **1.00 (100%)** |
 

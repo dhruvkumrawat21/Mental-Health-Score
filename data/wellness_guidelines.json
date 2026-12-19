@@ -14,12 +14,12 @@
     "id": "SCREEN_01",
     "category": "screen_time",
     "target_metric": "Daily_Unlocks",
-    "trigger": "daily_unlocks > 70",
-    "rule": { "field": "daily_unlocks", "op": "gt", "value": 70 },
+    "trigger": "daily_unlocks > 204",
+    "rule": { "field": "daily_unlocks", "op": "gt", "value": 204 },
     "title": "Cognitive Fragmentation & Unlock Boundary Control",
-    "guideline_text": "Excessive phone unlocks (>70 times/day) induce continuous partial attention, increasing task-switching latency, dopamine craving loops, and psychological distress.",
-    "recommendation": "Enable notification batching and schedule 3 discrete communication check-ins (e.g., 12 PM, 4 PM, 8 PM) to eliminate continuous attentional capture.",
-    "evidence_source": "Journal of Behavioral Addictions & Digital Hygiene Standard"
+    "guideline_text": "Phone unlocks above 204 per day are high compared with this dataset (75th percentile). Frequent check-ins can fragment attention and increase notification-driven distraction.",
+    "recommendation": "Enable notification batching and schedule discrete communication check-ins (e.g., 12 PM, 4 PM, 8 PM) to reduce frequent phone checking.",
+    "evidence_source": "Dataset 75th-Percentile Benchmark & Digital Hygiene Practice"
   },
   {
     "id": "SCREEN_02",

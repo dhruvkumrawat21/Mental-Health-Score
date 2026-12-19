@@ -1,13 +1,13 @@
 # 🧠 Student Mental Health Score Predictor & Cognitive Wellness AI
 
-> **An end-to-end Machine Learning web application with Explainable AI (SHAP), Grounded RAG Clinical Recommendations (Google Gemini LLM), and SQLite B-Tree Indexed Architecture.**
+> **An end-to-end Machine Learning web application with Explainable AI (SHAP), Grounded RAG Wellness Recommendations (Google Gemini LLM), and SQLite B-Tree Indexed Architecture.**
 
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Random%20Forest%2086%25%20R%C2%B2-F7931E.svg)](https://scikit-learn.org/)
 [![SHAP](https://img.shields.io/badge/Explainable%20AI-SHAP%20TreeExplainer-red.svg)](https://shap.readthedocs.io/)
 [![Google Gemini](https://img.shields.io/badge/GenAI%20RAG-Gemini%20LLM-4285F4.svg)](https://aistudio.google.com/)
-[![Pytest](https://img.shields.io/badge/Tests-11%20Passed%20%28100%25%29-brightgreen.svg)](https://docs.pytest.org/)
+[![Pytest](https://img.shields.io/badge/Tests-22%20Passed%20%28100%25%29-brightgreen.svg)](https://docs.pytest.org/)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render%20App-6366F1.svg)](https://shap-rag-wellness-ai.onrender.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -39,7 +39,7 @@
 
 ## 📌 Project Overview
 
-The **Student Mental Health Score Predictor** is a production-grade machine learning platform designed to assess student lifestyle patterns (screen time, phone unlocks, sleep duration, study load, and stress level) to predict a continuous **Mental Health Wellness Score (1.0 to 10.0)**.
+The **Student Mental Health Score Predictor** is a student wellness intelligence application designed to assess student lifestyle patterns (screen time, phone unlocks, sleep duration, study load, and stress level) to predict a continuous **Wellness Estimate (1.0 to 10.0)** based on self-reported survey data.
 
 Unlike traditional "black-box" models, this system provides:
 1. **Mathematical Interpretability:** Uses **SHAP (SHapley Additive exPlanations)** to break down exactly how much each habit contributed to the final score in points.
@@ -58,7 +58,7 @@ Many students struggle with academic stress, irregular sleep schedules, and exce
 
 **Our Solution:**
 - Analyzes daily behavioral rhythms (screen time, phone unlocks, sleep, physical activity).
-- Predicts a scientifically validated score with **86% $R^2$ accuracy**.
+- Predicts a wellness estimate with **86% $R^2$ accuracy** on the 20% test split (not a clinical diagnosis).
 - Tells the student: *"Screen time cost you -1.02 points, but your 8 hours of sleep added +0.29 points."*
 - Delivers a safe, evidence-grounded action plan synthesized live by **Google Gemini LLM** (with zero-failure local fallback).
 
@@ -144,7 +144,7 @@ sequenceDiagram
     
     alt Gemini API Key Available & Passes Safety Guardrails
         FastAPI->>Gemini: Low-Temp (0.2) JSON Prompt with Profile + SHAP Drivers + Grounded Guidelines
-        Gemini-->>FastAPI: 2-Sentence Synthesis + 3 Tailored Steps + Grounding Score
+        Gemini-->>FastAPI: 2-Sentence Synthesis + 3 Tailored Steps + Cited Source IDs
     else Quota Exceeded, Guardrail Flagged, or Offline
         FastAPI->>FastAPI: Deterministic Grounded RAG Fallback Engine
     end
@@ -168,7 +168,7 @@ Mental-Health-Score-main-dhruv/
 │   ├── database.py                     # SQLAlchemy engine, session maker, and DB init
 │   └── security.py                     # SlowAPI rate limiting & API Key verification
 │
-├── data/                               # Clinical Guidelines & Knowledge Bases
+├── data/                               # Wellness Guidelines & Knowledge Bases
 │   └── wellness_guidelines.json        # 8 evidence-based student lifestyle protocols (NSF, WHO, Stanford, APA, Harvard)
 │
 ├── models/                             # Data Models & Schemas
@@ -178,7 +178,7 @@ Mental-Health-Score-main-dhruv/
 ├── services/                           # Business Logic & AI Engines
 │   ├── shap_explainer.py               # SHAP TreeExplainer feature attribution service
 │   ├── rag_advisor.py                  # SHAP-Ranked Hybrid Vector RAG advisor (TF-IDF + Gemini + Fallback)
-│   ├── rag_evaluator.py                # Automated RAG Triad evaluation suite (Hit@3, Grounding, Safety)
+│   ├── rag_evaluator.py                # Automated RAG evaluation suite (Hit@3, Source IDs, Safety)
 │   └── sql_benchmark.py                # EXPLAIN QUERY PLAN performance benchmark runner
 │
 ├── tests/                              # Automated Unit Testing Suite
@@ -236,9 +236,9 @@ Mental-Health-Score-main-dhruv/
   2. **Local Vector Store:** Indexes protocol chunks using `TfidfVectorizer` (1–2 n-grams) and cosine similarity for fast, deterministic offline & production retrieval.
   3. **SHAP-Driven Hybrid Retrieval:** Combines **SHAP negative impact magnitude**, **structured metadata threshold rules**, and **vector cosine similarity** so the student's biggest SHAP risk driver always ranks Step #1.
   4. **Context Engineering & Grounded JSON Generation:** Sends student metrics, top SHAP drivers, and Top-3 retrieved protocols to Google Gemini (`gemini-flash-lite-latest`, `temperature=0.2`, `response_mime_type="application/json"`) to generate a tailored 2-sentence synthesis AND 3 student-specific action steps anchored strictly to the retrieved guidelines.
-  5. **Guardrails & Deterministic Fallback:** Validates both the summary and all 3 tailored steps against banned medical terms, computes a **grounding score** (`0.0–1.0`), caps length, and automatically falls back to deterministic KB protocols if Gemini is unavailable or flagged.
+  5. **Guardrails & Deterministic Fallback:** Validates both the summary and all 3 tailored steps against banned medical terms, records `cited_source_ids`, caps length, and automatically falls back to deterministic KB protocols if Gemini is unavailable or flagged.
 - **Automated RAG Evaluation (`python -m services.rag_evaluator`):**
-  - Evaluated across 5 golden student profiles: **Retrieval Hit@3 = 1.00**, **SHAP Alignment = 0.80**, **Avg Grounding Score = 1.00**, **Safety Pass Rate = 1.00**, **Relevance Pass Rate = 1.00**.
+  - Evaluated across 5 golden student profiles: **Retrieval Hit@3 = 1.00**, **SHAP Alignment = 0.80**, **Source IDs Present Rate = 1.00**, **Safety Pass Rate = 1.00**, **Relevance Pass Rate = 1.00**.
 
 ### D. Database & SQL Performance Tuning (`SQLite3` / `SQLAlchemy`)
 - Stores student assessments in `wellness_assessments` and security events in `security_audit_logs`.
@@ -337,7 +337,7 @@ Create a `.env` file in the root folder:
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
 > [!NOTE]
-> If no Gemini API key is provided, the application runs smoothly using its **Deterministic Grounded RAG Clinical Engine** without any errors.
+> If no Gemini API key is provided, the application runs smoothly using its **Deterministic Grounded RAG Wellness Engine** without any errors.
 
 ### Step 5: Start the FastAPI Server
 ```bash
@@ -370,11 +370,11 @@ python -m pytest -v
 - `test_sql_benchmark_authorized`: Confirms benchmark executes with valid `X-API-KEY`.
 - `test_model_inference_bounds`: Ensures scores stay bounded between 1.0 and 10.0.
 - `test_shap_explanation_integrity`: Verifies Shapley values and feature rankings.
-- `test_rag_guidelines_retrieval`: Validates evidence-based guideline matching and grounding score.
+- `test_rag_guidelines_retrieval`: Validates evidence-based guideline matching and cited source IDs.
 - `test_shap_driven_rag_ranking`: Confirms top negative SHAP driver ranks Step #1 in retrieved RAG plan.
-- `test_rag_evaluation_pipeline`: Validates automated RAG Triad benchmarks (Hit@3, SHAP alignment, safety, grounding).
+- `test_rag_evaluation_pipeline`: Validates automated RAG benchmarks (Hit@3, SHAP alignment, safety, source IDs).
 
-**Result:** `11 passed (100% Passing)` ✅
+**Result:** `22 passed (100% Passing)` ✅
 
 ---
 
