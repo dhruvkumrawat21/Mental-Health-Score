@@ -26,6 +26,7 @@ from services.agent_tools_goal import build_goal_tools
 from services.agent_tools_read import build_read_tools, explain_prediction, predict_wellness
 from services.goal_planner import describe_result, latest_saved_day
 from services.habit_intake import (
+    asks_for_estimate,
     PLAIN_FIELD_LABELS,
     HabitIntakeSchema,
     extract_intent_and_habits,
@@ -91,6 +92,7 @@ class AgentState(TypedDict, total=False):
     sources: List[Dict[str, Any]]
     tool_calls: int
     steps: int
+    tokens: int
     tool_cache: Dict[str, Any]
     errors: List[Dict[str, Any]]
     cancelled: bool
@@ -306,7 +308,10 @@ def mark_unfinished_runs_failed(db: Session) -> int:
 def _format_understood_plain(habits: Dict[str, Any]) -> str:
     if not habits:
         return "none yet"
-    parts = [f"{PLAIN_FIELD_LABELS.get(k, k.replace('_', ' '))}: {v}" for k, v in habits.items()]
+    parts = [
+        f"{PLAIN_FIELD_LABELS.get(k, k.replace('_', ' '))}: {f'{v:g}' if isinstance(v, float) else v}"
+        for k, v in habits.items()
+    ]
     return ", ".join(parts)
 
 
@@ -372,6 +377,14 @@ def _build_graph(
                 structured_extractor=structured_extractor,
             )
             merged_habits.update(new_habits)
+            # "I am tense and cannot sleep" holds no habit values. It needs an answer, not the form.
+            if (
+                extracted_intent == "assessment"
+                and not new_habits
+                and not habit_overrides
+                and not asks_for_estimate(user_message)
+            ):
+                extracted_intent = "question"
 
         if habit_overrides:
             valid_overrides = validate_habit_dict(habit_overrides)
@@ -469,6 +482,7 @@ def _build_graph(
         pred_res = predict_wellness(validated)
         pred_ms = int((time.perf_counter() - t0) * 1000)
         pred_data = pred_res.get("data") or {}
+        failed = pred_res.get("status") != "success" or pred_data.get("predicted_score") is None
         db.add(
             ToolCall(
                 run_id=run_id,
@@ -480,6 +494,25 @@ def _build_graph(
             )
         )
         db.commit()
+
+        if failed:
+            msg = "I can't work out an estimate right now, so I won't guess a score. Your details are kept. Please try again later."
+            return {
+                "missing_fields": [],
+                "prediction": None,
+                "messages": [AIMessage(content=msg)],
+                "final_response": {
+                    "reply": msg,
+                    "intent": "assessment",
+                    "prediction": None,
+                    "sources": [],
+                    "cited_source_ids": [],
+                    "understood_habits": habits,
+                    "missing_fields": [],
+                    "needs_confirmation": False,
+                    "ai_unavailable": False,
+                },
+            }
 
         # 2. Run explain_prediction for these same habits (not saved) and log ToolCall
         t1 = time.perf_counter()
@@ -692,7 +725,22 @@ def _build_graph(
         for attempt in range(2):
             try:
                 ai_msg = llm.invoke(msgs)
-                return {"steps": steps, "messages": [ai_msg]}
+                added_tokens = 0
+                try:
+                    usage = getattr(ai_msg, "usage_metadata", None)
+                    if not isinstance(usage, dict):
+                        rmeta = getattr(ai_msg, "response_metadata", None) or {}
+                        usage = rmeta.get("usage_metadata")
+                    if isinstance(usage, dict):
+                        total = usage.get("total_tokens")
+                        if total is not None:
+                            added_tokens = int(total)
+                        else:
+                            added_tokens = int(usage.get("input_tokens") or 0) + int(usage.get("output_tokens") or 0)
+                except Exception:
+                    added_tokens = 0
+                cur_tokens = int(state.get("tokens", 0) or 0) + max(0, added_tokens)
+                return {"steps": steps, "tokens": cur_tokens, "messages": [ai_msg]}
             except Exception as exc:
                 last_err = exc
                 if attempt == 0:
@@ -982,6 +1030,7 @@ def run_agent_turn(
                 "thread_id": thread_id,
                 "run_id": run_id,
                 "trigger": "chat",
+                "tokens": 0,
                 "messages": [HumanMessage(content=user_message)],
             },
             config={"configurable": {"thread_id": thread_id}},
@@ -1003,6 +1052,10 @@ def run_agent_turn(
         else:
             run_row.status = "completed"  # type: ignore[assignment]
         run_row.intent = result.get("intent")  # type: ignore[assignment]
+        try:
+            run_row.tokens = int(result.get("tokens", 0) or 0)  # type: ignore[assignment]
+        except Exception:
+            run_row.tokens = 0  # type: ignore[assignment]
         run_row.ended_at = _utc_now()  # type: ignore[assignment]
         db.commit()
 

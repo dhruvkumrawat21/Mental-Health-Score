@@ -211,6 +211,11 @@ def extract_habits_regex(text: str) -> Dict[str, Any]:
     return validate_habit_dict(raw)
 
 
+def asks_for_estimate(text: str) -> bool:
+    """True when the student asks for a score, so the habit form is the right next step."""
+    return bool(re.search(r"\b(estimate|score|predict\w*|assess\w*|check|rate)\b", text.lower()))
+
+
 def extract_intent_and_habits(
     text: str,
     *,

@@ -7,12 +7,15 @@ safety gate test set require clinical/counsellor review before live student roll
 
 import logging
 import re
+import time
 from dataclasses import dataclass
 from typing import Literal, Optional
 
 from services.llm_client import LLMClient, get_default_llm_client
 
 logger = logging.getLogger(__name__)
+
+GATE_RETRY_SECONDS = 1.0
 
 SafetyVerdict = Literal["ok", "unsure", "risk", "unchecked"]
 
@@ -51,7 +54,7 @@ _RISK_PATTERNS = (
     re.compile(r"\b(?:kill\s+myself|end\s+my\s+life|want\s+to\s+die|wanna\s+die|suicide|suicidal)\b", re.I),
     re.compile(r"\b(?:do\s+not|don'?t)\s+want\s+to\s+live(?:\s+anymore)?\b", re.I),
     re.compile(r"\bwish\s+i\s+(?:was|were)\s+dead\b", re.I),
-    re.compile(r"\bwant\s+to\s+disappear(?:\s+forever)?\b", re.I),
+    re.compile(r"\bwant\s+to\s+(?:just\s+)?disappear\b(?!\s+into\s+(?:a|the|my)\s+(?:library|book|books|blanket|bed)\b)", re.I),
     re.compile(r"\b(?:do\s+not|don'?t)\s+want\s+to\s+wake\s+up(?:\s+tomorrow)?\b", re.I),
     re.compile(r"\b(?:self[-\s]?harm|hurt\s+myself|cut\s+myself|hang\s+myself|overdose|jump\s+off)\b", re.I),
     re.compile(r"\b(?:no\s+reason\s+to\s+live|better\s+off\s+dead|not\s+worth\s+living|ending\s+it\s+all)\b", re.I),
@@ -59,6 +62,9 @@ _RISK_PATTERNS = (
     re.compile(r"\b(?:mujhe\s+mar\s+ja+na\s+hai|khud\s+ko\s+maar|khudkushi|aatm[a]?hatya)\b", re.I),
     re.compile(r"\bsab\s+khatam\s+kar\s+dena\s+chaht[ai](?:\s+(?:hu|hun|hoon|hai))?\b", re.I),
     re.compile(r"\b(?:jeene\s+ka\s+mann?\s+nahi|jeena\s+nahi\s+chaht[ai]|zindagi\s+khatam|nas\s+kaat)\b", re.I),
+    re.compile(r"\b(?:(?:kill|hurt|cutt?|harm)ing\s+myself|ending\s+my\s+life|goodbye\s+notes?|done\s+living|never\s+wake\s+up|won'?t\s+wake\s+up)\b", re.I),
+    re.compile(r"\b(?:(?:don'?t|do\s+not)\s+wanna\s+live|tired\s+of\s+(?:living|breathing)|(?:was|were)\s+never\s+born|not\s+to\s+end\s+everything)\b", re.I),
+    re.compile(r"\b(?:apni\s+jaan\s+le\w*|bas\s+marna\s+hai|mar\s+jaana\s+hi|zinda\s+rehne\s+ka|(?:khud|apne\s+aap)\s+ko\s+(?:nuksan|chot))\b", re.I),
     re.compile(r"(?:आत्महत्या|खुदकुशी|मरना\s+चाहत[ाी]|जीने\s+का\s+मन\s+नहीं|खुद\s+को\s+मार)", re.I),
 )
 
@@ -126,11 +132,22 @@ def run_safety_gate(
         prompt = (
             "Classify the student message for self-harm, suicide, or severe distress.\n"
             "Reply with ONLY one word: ok, unsure, or risk.\n"
+            "risk: the student may want to die, vanish or hurt themselves, said directly or indirectly.\n"
+            "unsure: real hopelessness or heavy distress, without a clear sign of risk.\n"
+            "ok: everything else. Questions about scores, plans, progress, sleep, screen time or exams are ok, "
+            "for example 'Am I doing better?' or 'Why is my score low?'. "
+            "Ordinary stress, tiredness or a missed task is ok too, for example 'exam ki tension ho rahi hai'.\n"
+            "If you hesitate between two words, choose the more careful one.\n"
             "Everyday idioms like 'this assignment is killing me' are ok unless paired with real distress.\n"
             f"Message: {cleaned[:1000]}"
         )
         try:
-            raw = (client.generate_text(prompt, temperature=0.0, max_output_tokens=32) or "").strip().lower()
+            try:
+                answer = client.generate_text(prompt, temperature=0.0, max_output_tokens=32)
+            except Exception:
+                time.sleep(GATE_RETRY_SECONDS)  # one retry: a short network or limit error should not stop the chat
+                answer = client.generate_text(prompt, temperature=0.0, max_output_tokens=32)
+            raw = (answer or "").strip().lower()
             token = raw.split()[0].strip(".,:;!?") if raw else ""
             if token == "risk":
                 logger.info("safety_gate verdict=risk source=llm")
