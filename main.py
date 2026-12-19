@@ -18,6 +18,7 @@ from models.schemas import HealthResponse, PredictionResponse, StudentData
 from routes.agent import router as agent_router
 from routes.assessments import router as assessments_router
 from routes.auth import router as auth_router
+from routes.extras import router as extras_router
 from routes.followup import router as followup_router
 from routes.plans import router as plans_router
 from routes.reminders import router as reminders_router
@@ -81,6 +82,7 @@ app.include_router(agent_router)
 app.include_router(plans_router)
 app.include_router(followup_router)
 app.include_router(reminders_router)
+app.include_router(extras_router)
 
 
 _NO_CACHE = {"Cache-Control": "no-cache"}

@@ -18,6 +18,7 @@ from services.agent_graph import (
     get_thread_messages,
     run_agent_turn,
 )
+from services.feedback_service import get_feedback_for_target
 from services.safety_gate import run_safety_gate
 
 logger = logging.getLogger(__name__)
@@ -278,6 +279,12 @@ def get_agent_run(
             for c in calls
         ],
         "final_response": final_response,
+        "feedback": get_feedback_for_target(
+            db,
+            user_id=int(user.id),  # type: ignore[arg-type]
+            target_type="answer",
+            target_id=int(run.id),  # type: ignore[arg-type]
+        ),
     }
 
 

@@ -16,9 +16,11 @@ from langgraph.types import Command, interrupt
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from core.clock import student_today_for_user
 from core.config import CHECKPOINT_DB_PATH, DATABASE_URL, GEMINI_API_KEY, GEMINI_MODEL
 from models.db_models import AgentRun, AssessmentRecord, Consent, ToolCall
 from models.schemas import StudentData
+from services.agent_tools_extras import build_extras_tools
 from services.agent_tools_followup import build_followup_tools
 from services.agent_tools_goal import build_goal_tools
 from services.agent_tools_read import build_read_tools, explain_prediction, predict_wellness
@@ -30,6 +32,7 @@ from services.habit_intake import (
     find_goal_score,
     validate_habit_dict,
 )
+from services.memory_service import format_memories_for_prompt, get_usable_memories
 from services.plan_drafting import PlanTips, apply_decision, decision_message, plan_to_dict, save_draft, write_tips
 
 logger = logging.getLogger(__name__)
@@ -67,7 +70,9 @@ Rules:
 8. Say "students with habits like these tend to have a higher estimate", never "this will raise your score". Never describe the score as a diagnosis or claim habits cause mental health changes; describe patterns only.
 9. Never guess missing habit values. Only use values the student clearly provided.
 10. Use read_progress when the student asks how their plan or week is going.
-11. Call log_checkin ONLY when the student clearly says in this message that they did, partly did, or missed a plan task."""
+11. Call log_checkin ONLY when the student clearly says in this message that they did, partly did, or missed a plan task.
+12. Use read_exams to check upcoming exams. If the student mentions exam dates, call suggest_exam to propose adding them (never say you saved them).
+13. Call suggest_memory ONLY when the student clearly states a preference about study_limit, place, time, or dislike. Never suggest health conditions, feelings, medicines, names, contacts, or scores."""
 
 
 class AgentState(TypedDict, total=False):
@@ -98,6 +103,8 @@ class AgentState(TypedDict, total=False):
     pending_goal: Optional[float]  # asked before there was a day to plan from
     plan_draft: Optional[Dict[str, Any]]
     approval: Optional[Dict[str, Any]]
+    suggested_exam: Optional[Dict[str, Any]]
+    suggested_memory: Optional[Dict[str, Any]]
 
 
 def _content_to_text(content: Any) -> str:
@@ -341,7 +348,12 @@ def _build_graph(
             return chat_day
         return latest_saved_day(db, user_id)
 
-    tools = build_read_tools(db, user_id) + build_goal_tools(plan_from) + build_followup_tools(db, user_id)
+    tools = (
+        build_read_tools(db, user_id)
+        + build_goal_tools(plan_from)
+        + build_followup_tools(db, user_id)
+        + build_extras_tools(db, user_id, run_id)
+    )
     tool_map = {t.name: t for t in tools}
 
     def load_context(state: AgentState) -> Dict[str, Any]:
@@ -376,6 +388,8 @@ def _build_graph(
             "chosen_option": option_id,
             "plan_draft": None,
             "approval": None,
+            "suggested_exam": None,  # a suggestion belongs to one answer only
+            "suggested_memory": None,
             "final_response": None,
             "intent": extracted_intent,
             "consent": consent_map,
@@ -565,10 +579,11 @@ def _build_graph(
 
         t0 = time.perf_counter()
         said = [_content_to_text(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)]
+        mem_text = format_memories_for_prompt(get_usable_memories(db, user_id))
         writer = tip_writer
         if writer is None and llm_factory is None:
             writer = _default_tip_writer()
-        tips = write_tips(option["changes"], "\n".join(said[-4:]), writer)
+        tips = write_tips(option["changes"], mem_text + "\n" + "\n".join(said[-4:]), writer)
         plan, _ = save_draft(
             db, user_id=user_id, result=result, option=option, tips=tips, idempotency_key=f"run-{run_id}"
         )
@@ -661,9 +676,9 @@ def _build_graph(
 
         known_habits = state.get("habits") or {}
         habits_context = (
-            f"\nKnown student habits from this conversation: {json.dumps(known_habits)}"
-            if known_habits
-            else ""
+            f"\nToday in student's timezone: {student_today_for_user(db, user_id).isoformat()}"
+            + (f"\nKnown student habits from this conversation: {json.dumps(known_habits)}" if known_habits else "")
+            + format_memories_for_prompt(get_usable_memories(db, user_id))
         )
         earlier = state.get("goal_result")
         if earlier and earlier.get("options"):
@@ -715,6 +730,8 @@ def _build_graph(
         cancelled_now = _is_run_cancelled(db, run_id)
         goal_result = state.get("goal_result")
         goal_searched = bool(state.get("goal_searched"))
+        suggested_exam = state.get("suggested_exam")
+        suggested_memory = state.get("suggested_memory")
         chosen = state.get("chosen_option")
 
         for idx, call in enumerate(requested_calls):
@@ -793,6 +810,10 @@ def _build_graph(
 
             if name == "find_goal_options" and isinstance(result, dict) and result.get("status") == "success":
                 goal_result, goal_searched = result["data"], True
+            if name == "suggest_exam" and isinstance(result, dict) and result.get("status") == "success":
+                suggested_exam = (result.get("data") or {}).get("suggested_exam")
+            if name == "suggest_memory" and isinstance(result, dict) and result.get("status") == "success":
+                suggested_memory = (result.get("data") or {}).get("suggested_memory")
 
             found_source_ids: List[str] = []
             if name == "search_guidelines" and isinstance(result, dict):
@@ -830,6 +851,8 @@ def _build_graph(
             "tool_calls": tool_count,
             "goal_result": goal_result,
             "goal_searched": goal_searched,
+            "suggested_exam": suggested_exam,
+            "suggested_memory": suggested_memory,
             "chosen_option": chosen,
             "tool_cache": cache,
             "sources": sources,
@@ -889,6 +912,8 @@ def _build_graph(
                 "missing_fields": state.get("missing_fields", []),
                 "ai_unavailable": bool(state.get("ai_unavailable", False)) and not goal_found,
                 "goal": state.get("goal_result") if goal_found else None,
+                "suggested_exam": state.get("suggested_exam"),
+                "suggested_memory": state.get("suggested_memory"),
             }
         }
 

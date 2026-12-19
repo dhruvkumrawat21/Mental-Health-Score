@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from core.clock import student_today_for_user
-from models.db_models import Approval, Plan, PlanTask
+from models.db_models import Approval, Plan, PlanTask, StudyEvent
 from services.plan_service import NotFoundError, get_plan_for_user
 
 
@@ -83,6 +83,10 @@ def decide_plan(
 
         plan.status = "active"  # type: ignore[assignment]
         schedule_weekly_review_job(db, user_id=user_id, plan=plan, commit=False)
+        db.query(StudyEvent).filter(
+            StudyEvent.user_id == user_id,
+            StudyEvent.lighter_offered_plan_id == plan.id,
+        ).update({StudyEvent.lighter_status: "accepted"}, synchronize_session=False)
     else:
         from services.job_service import cancel_plan_jobs
         from services.review_service import close_open_questions_for_plan
@@ -90,6 +94,10 @@ def decide_plan(
         plan.status = "rejected"  # type: ignore[assignment]
         cancel_plan_jobs(db, int(plan.id), commit=False)  # type: ignore[arg-type]
         close_open_questions_for_plan(db, int(plan.id), commit=False)  # type: ignore[arg-type]
+        db.query(StudyEvent).filter(
+            StudyEvent.user_id == user_id,
+            StudyEvent.lighter_offered_plan_id == plan.id,
+        ).update({StudyEvent.lighter_status: "rejected"}, synchronize_session=False)
 
     approval = Approval(
         user_id=user_id,

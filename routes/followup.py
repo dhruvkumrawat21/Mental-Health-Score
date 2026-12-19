@@ -17,6 +17,8 @@ from core.security import get_current_user, limiter, verify_same_origin
 from models.db_models import AssessmentRecord, Checkin, Plan, PlanTask, ScheduledJob, User, WeeklyReview
 from services.adherence_service import get_paused_dates, get_progress_blocks
 from services.checkin_service import MAX_NOTE_LENGTH, record_checkin_with_safety
+from services.exam_service import exam_to_dict, get_active_or_next_exam, process_exam_transitions
+from services.feedback_service import get_feedback_for_target
 from services.goal_planner import PlannerError
 from services.job_service import run_due_jobs, schedule_weekly_review_job
 from services.plan_drafting import plan_to_dict
@@ -178,6 +180,7 @@ def get_today_view(
 
     # Run only this student's overdue reviews (never emails, never Gemini)
     run_due_jobs(db, user_id=uid, allow_emails=False, use_gemini_wording=False)
+    process_exam_transitions(db, user_id=uid)
 
     plans = list_user_plans(db, uid)
     active_plan: Optional[Plan] = next((p for p in plans if p.status == "active"), None)
@@ -230,17 +233,26 @@ def get_today_view(
         .order_by(AssessmentRecord.created_at.desc(), AssessmentRecord.id.desc())
         .first()
     )
+    active_exam = get_active_or_next_exam(db, uid, today)
 
     return {
         "today": today.isoformat(),
         "timezone": tz_str,
+        "exam": exam_to_dict(active_exam, today) if active_exam is not None else None,
         "active_plan": plan_to_dict(db, active_plan) if active_plan is not None else None,
         "tasks": tasks_today,
         "days": _recent_days(db, uid, active_plan, today) if active_plan is not None else [],
         "next_review_date": next_review_date,
         "waiting_question": _waiting_question_dict(waiting_review),
         "latest_review": (
-            {"date": last_review.review_date.isoformat(), "text": last_review.explanation or last_review.reason}
+            {
+                "id": last_review.id,
+                "date": last_review.review_date.isoformat(),
+                "text": last_review.explanation or last_review.reason,
+                "feedback": get_feedback_for_target(
+                    db, user_id=uid, target_type="review", target_id=int(last_review.id)  # type: ignore[arg-type]
+                ),
+            }
             if last_review is not None
             else None
         ),
@@ -313,7 +325,10 @@ def trigger_manual_review(
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    return {"review": review_to_dict(review)}
+    return {
+        "review": review_to_dict(review),
+        "feedback": get_feedback_for_target(db, user_id=uid, target_type="review", target_id=int(review.id)),  # type: ignore[arg-type]
+    }
 
 
 @router.post("/api/reviews/{review_id}/answer")
@@ -339,7 +354,10 @@ def answer_waiting_review(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    return {"review": review_to_dict(review)}
+    return {
+        "review": review_to_dict(review),
+        "feedback": get_feedback_for_target(db, user_id=uid, target_type="review", target_id=int(review.id)),  # type: ignore[arg-type]
+    }
 
 
 @router.post("/internal/jobs/run-due")

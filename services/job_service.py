@@ -10,7 +10,7 @@ from sqlalchemy import and_, or_, update
 from sqlalchemy.orm import Session
 
 from core.clock import local_dt_to_utc, student_timezone_for_user, student_today_for_user, utc_now
-from models.db_models import EmailLog, Plan, ScheduledJob
+from models.db_models import EmailLog, Plan, ScheduledJob, StudyEvent
 from services.account_service import has_active_consent
 from services.email_service import (
     EmailSender,
@@ -111,6 +111,32 @@ def schedule_email_job_if_eligible(
         idempotency_key=f"email-{kind}-u{user_id}-{uuid4().hex[:10]}",
         attempts=0,
         payload_json=json.dumps({"kind": kind}),
+        created_at=utc_now(),
+    )
+    db.add(job)
+    if commit:
+        db.commit()
+        db.refresh(job)
+    return job
+
+
+def schedule_exam_check_job(
+    db: Session,
+    *,
+    user_id: int,
+    exam: StudyEvent,
+    commit: bool = True,
+) -> ScheduledJob:
+    tz_str = student_timezone_for_user(db, user_id)
+    lead_date = exam.start_date - timedelta(days=3)  # type: ignore[operator]
+    due_at = local_dt_to_utc(lead_date, time(8, 0), tz_str)  # type: ignore[arg-type]
+    job = ScheduledJob(
+        user_id=user_id,
+        type="exam_check",
+        due_at=due_at,
+        status="pending",
+        idempotency_key=f"exam-check-{exam.id}-{uuid4().hex[:8]}",
+        attempts=0,
         created_at=utc_now(),
     )
     db.add(job)
@@ -261,6 +287,15 @@ def run_due_jobs(
                 )
                 schedule_email_job_if_eligible(db, user_id=uid, kind=email_kind, plan_id=int(plan.id))  # type: ignore[arg-type]
 
+            elif job_type == "exam_check":
+                from services.exam_service import process_exam_transitions
+
+                uid = int(job.user_id)  # type: ignore[arg-type]
+                process_exam_transitions(db, user_id=uid)
+                job.status = "completed"  # type: ignore[assignment]
+                job.completed_at = utc_now()  # type: ignore[assignment]
+                db.commit()
+                summary["completed"] += 1
             elif job_type.startswith("email_"):
                 uid = int(job.user_id)  # type: ignore[arg-type]
                 # Crash guard: if an email log already exists for this job, do not send again!

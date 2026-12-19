@@ -282,3 +282,50 @@ class SecurityAuditLog(Base):
     endpoint    = Column(String(100), nullable=False)
     method      = Column(String(10), nullable=False)
     status_code = Column(Integer, nullable=False)
+
+
+class StudyEvent(Base):
+    __tablename__ = "study_events"
+
+    id                      = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id                 = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    title                   = Column(String(80), nullable=False)
+    start_date              = Column(Date, nullable=False, index=True)
+    end_date                = Column(Date, nullable=False, index=True)
+    lighter_offered_plan_id = Column(Integer, ForeignKey("plans.id", ondelete="SET NULL"), nullable=True)
+    lighter_status          = Column(String(30), nullable=True)
+    restore_offered         = Column(Boolean, nullable=False, default=False)
+    created_at              = Column(DateTime, default=_utc_now, nullable=False)
+
+
+class StudentMemory(Base):
+    __tablename__ = "student_memory"
+
+    id            = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id       = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind          = Column(String(30), nullable=False)
+    fact          = Column(String(160), nullable=False)
+    source_run_id = Column(Integer, ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True)
+    confirmed_at  = Column(DateTime, default=_utc_now, nullable=False)
+    created_at    = Column(DateTime, default=_utc_now, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind", "fact", name="uq_student_memory_user_kind_fact"),
+    )
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+
+    id          = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    target_type = Column(String(20), nullable=False)
+    target_id   = Column(Integer, nullable=False)
+    helpful     = Column(Boolean, nullable=False)
+    reason      = Column(String(40), nullable=True)
+    created_at  = Column(DateTime, default=_utc_now, nullable=False)
+    updated_at  = Column(DateTime, default=_utc_now, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "target_type", "target_id", name="uq_feedback_user_target"),
+    )

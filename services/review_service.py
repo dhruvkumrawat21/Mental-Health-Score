@@ -424,6 +424,11 @@ def _apply_obstacle_adaptation(
 
 
 def _propose_next_step(db: Session, *, user_id: int, plan: Plan) -> Tuple[str, Optional[int], str]:
+    from services.exam_service import is_in_exam_window
+
+    if is_in_exam_window(db, user_id):
+        return ("keep_plan", None, "You have exams soon, so keep your current plan steady.")
+
     goal = json.loads(str(plan.goal_json))
     changes: List[Dict[str, Any]] = [dict(c) for c in goal.get("changes", [])]
     for idx, c in enumerate(changes):

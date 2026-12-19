@@ -13,8 +13,11 @@ from models.db_models import (
     Consent,
     EmailLog,
     EmailPreference,
+    Feedback,
     Plan,
     PlanTask,
+    StudentMemory,
+    StudyEvent,
     User,
     WeeklyReview,
 )
@@ -135,6 +138,24 @@ def export_user_data(db: Session, user: User) -> Dict[str, Any]:
         db.query(EmailLog)
         .filter(EmailLog.user_id == user.id)
         .order_by(EmailLog.created_at.desc())
+        .all()
+    )
+    exams = (
+        db.query(StudyEvent)
+        .filter(StudyEvent.user_id == user.id)
+        .order_by(StudyEvent.start_date.asc())
+        .all()
+    )
+    memories = (
+        db.query(StudentMemory)
+        .filter(StudentMemory.user_id == user.id)
+        .order_by(StudentMemory.created_at.asc())
+        .all()
+    )
+    feedback_rows = (
+        db.query(Feedback)
+        .filter(Feedback.user_id == user.id)
+        .order_by(Feedback.created_at.asc())
         .all()
     )
     from services.agent_graph import get_thread_messages
@@ -271,6 +292,36 @@ def export_user_data(db: Session, user: User) -> Dict[str, Any]:
                 "created_at": el.created_at.isoformat() if el.created_at else None,
             }
             for el in email_logs
+        ],
+        "exams": [
+            {
+                "id": ex.id,
+                "title": ex.title,
+                "start_date": ex.start_date.isoformat() if ex.start_date else None,
+                "end_date": ex.end_date.isoformat() if ex.end_date else None,
+                "lighter_status": ex.lighter_status,
+                "restore_offered": bool(ex.restore_offered),
+            }
+            for ex in exams
+        ],
+        "memories": [
+            {
+                "id": m.id,
+                "kind": m.kind,
+                "fact": m.fact,
+                "confirmed_at": m.confirmed_at.isoformat() if m.confirmed_at else None,
+            }
+            for m in memories
+        ],
+        "feedback": [
+            {
+                "id": fb.id,
+                "target_type": fb.target_type,
+                "target_id": fb.target_id,
+                "helpful": bool(fb.helpful),
+                "reason": fb.reason,
+            }
+            for fb in feedback_rows
         ],
         "chats": chats,
     }

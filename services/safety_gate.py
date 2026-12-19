@@ -71,6 +71,10 @@ _WORRYING_PATTERNS = (
 )
 
 
+class SafetyStoppedError(ValueError):
+    """A short text was stopped by the gate. The message is the support text to show."""
+
+
 @dataclass(frozen=True)
 class SafetyGateResult:
     verdict: SafetyVerdict

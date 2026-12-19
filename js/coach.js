@@ -1,4 +1,5 @@
 // The Coach: a conversation on the left, the same living ring on the right.
+import { examSuggestion, helpful, memorySuggestion } from "/js/extras.js";
 import { supportCard } from "/js/support.js";
 import { optionCards, planCard, showDay } from "/js/plan.js";
 import { cancelCoachRun, clearCoachThread, getCoachRun, getCoachThread, sendCoachMessage, submitSavedAssessment } from "/js/api.js";
@@ -22,6 +23,9 @@ const TOOLS = {
   compare_progress: "Compared your earlier and latest days",
   simulate_habit_change: "Tested a change to your habits",
   find_goal_options: "Looked for ways to reach your goal",
+  read_exams: "Looked at your exam dates",
+  suggest_exam: "Noticed your exam dates",
+  suggest_memory: "Noticed something worth remembering",
   read_progress: "Looked at how your plan is going",
   log_checkin: "Saved your check-in",
   create_plan_draft: "Drafted a plan for you to check",
@@ -283,7 +287,10 @@ export function initCoachScreen({ auth, scene, currentView, formOptions, onSaved
       if (run.status === "failed" || !out.reply) return problem("I couldn't finish that. Nothing was changed. Please ask again.");
       habits = { ...habits, ...(out.understood_habits || {}) };
       paintRing();
-      answer(out.reply, out.sources || [], run.steps || []);
+      const turn = answer(out.reply, out.sources || [], run.steps || []);
+      if (!out.plan && out.intent !== "assessment") turn.append(helpful("answer", run.run_id, run.feedback));
+      if (out.suggested_exam) put(examSuggestion(out.suggested_exam));
+      if (out.suggested_memory) put(memorySuggestion(out.suggested_memory));
       startAt(question);
       if (out.goal?.options?.length) {
         put(optionCards(out.goal, { scene, onPick: (id) => send(`I'll take the ${{ A: "first", B: "second", C: "third" }[id]} one.`, false, id) }));

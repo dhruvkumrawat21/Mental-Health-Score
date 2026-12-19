@@ -24,6 +24,7 @@ async function requestJson(path, options = {}) {
         : `Request failed with status ${res.status}.`;
     const err = new Error(detail);
     err.status = res.status;
+    err.support = Boolean(body?.support);
     throw err;
   }
   return body;
@@ -189,5 +190,40 @@ export function setReminderConsent(granted) {
   return requestJson("/api/me/consents", {
     method: "PUT",
     body: JSON.stringify({ type: "email_reminders", granted, version: "1.0" }),
+  });
+}
+
+export function getExams() {
+  return requestJson("/api/exams", { method: "GET" });
+}
+
+export function addExam({ title, start_date, end_date }) {
+  return requestJson("/api/exams", { method: "POST", body: JSON.stringify({ title, start_date, end_date }) });
+}
+
+export function removeExam(id) {
+  return requestJson(`/api/exams/${id}`, { method: "DELETE" });
+}
+
+export function getMemories() {
+  return requestJson("/api/me/memory", { method: "GET" });
+}
+
+export function saveMemory({ kind, fact, source_run_id }) {
+  return requestJson("/api/me/memory", { method: "POST", body: JSON.stringify({ kind, fact, source_run_id }) });
+}
+
+export function forgetMemory(id) {
+  return requestJson(`/api/me/memory/${id}`, { method: "DELETE" });
+}
+
+export function forgetAll() {
+  return requestJson("/api/me/memory", { method: "DELETE" });
+}
+
+export function sendFeedback(type, id, good, reason) {
+  return requestJson("/api/feedback", {
+    method: "POST",
+    body: JSON.stringify({ target_type: type, target_id: id, helpful: good, reason }),
   });
 }

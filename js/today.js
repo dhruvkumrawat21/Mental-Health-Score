@@ -1,5 +1,6 @@
 // The running plan, one day at a time: answer today, fill a missed day, and see how the weeks went.
 import { answerReview, askReview, getProgress, pausePlan, saveCheckin } from "/js/api.js";
+import { estimateChart, examPanel, helpful, printSummary } from "/js/extras.js";
 import { HABIT, amount, button, el, planCard, shortDate, showDay } from "/js/plan.js";
 import { supportCard } from "/js/support.js";
 
@@ -207,13 +208,19 @@ export function todayView(data, { scene, reload, newGoal, message }) {
     return [box];
   }
 
+  let all = { weeks: [], estimates: [] };
   const weeks = el("section", "weeks");
   async function loadWeeks() {
     const progress = await getProgress().catch(() => null);
+    all = progress || { weeks: [], estimates: [] };
     const past = (progress?.weeks || []).filter((w) => w.expected_count > 0).sort((a, b) => (a.start_date < b.start_date ? 1 : -1)).slice(0, 6);
+    const chart = estimateChart(all.estimates);
+    weeks.replaceChildren();
+    if (chart) weeks.append(el("h2", "", "Your estimate"), chart, el("p", "week-note", "A change shows a pattern in your answers. It doesn't show what caused it."));
     if (!past.length) return;
-    weeks.replaceChildren(el("h2", "", "Week by week"));
-    if (data.latest_review) weeks.append(el("p", "", `Last review, ${shortDate(data.latest_review.date)}: ${data.latest_review.text}`));
+    weeks.append(el("h2", "", "Week by week"));
+    const last = data.latest_review;
+    if (last) weeks.append(el("p", "", `Last review, ${shortDate(last.date)}: ${last.text}`), helpful("review", last.id, last.feedback));
     for (const w of past) {
       const line = el("div", "week");
       const bar = el("div", "week-bar");
@@ -249,11 +256,25 @@ export function todayView(data, { scene, reload, newGoal, message }) {
     actions.append(review);
   }
   actions.append(button("btn-ghost", paused ? "Continue this plan" : "Pause", pauseNow), button("btn-ghost", "Pick a new goal", newGoal));
+  if (!paused) {
+    actions.append(button("btn-ghost", "Add to calendar", () => {
+      const link = el("a");
+      link.href = `/api/plans/${plan.id}/calendar.ics`;
+      link.download = "my-plan.ics";
+      link.click();
+      const left = data.tasks.filter((t) => !t.preferred_time).length;
+      say(left === data.tasks.length
+        ? "Your calendar file has the next review. None of your steps has a time yet, so they are not in it."
+        : `Your calendar file is ready. Open it to add it.${left ? ` ${left} without a time ${left > 1 ? "are" : "is"} not in it.` : ""}`);
+      notice.scrollIntoView({ block: "center" });
+    }));
+  }
+  actions.append(button("btn-ghost", "Print or save as PDF", () => printSummary(plan, all.weeks.filter((w) => w.expected_count > 0), all.estimates)));
 
   if (!paused && days.length) { paintStrip(); root.append(strip); }
   paintTasks();
   paintQuestion();
-  root.append(notice, question, ...changeCard(), list, actions, weeks);
+  root.append(notice, question, ...changeCard(), list, examPanel(data.exam), actions, weeks);
   loadWeeks();
   showDay(scene, plan.habits, plan.estimated_score, "if this became your day");
   paintSun();

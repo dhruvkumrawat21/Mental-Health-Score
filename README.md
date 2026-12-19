@@ -303,6 +303,16 @@ See a run with `python scripts/demo_followup.py`.
 
 ---
 
+### I. Exam Mode, Memory, Calendar & Feedback
+
+- **Exam mode:** from 3 days before an exam, a plan with more than two tasks can shrink to the two that matter most. Afterwards the earlier plan is offered back. Both need approval.
+- **What the coach remembers:** only study limits, place, time and dislikes. The coach can suggest a fact, but only the student's button saves it. Health details, names, contacts and scores are refused in code.
+- **Calendar file:** steps with a time, plus the next review, as a standard `.ics` file.
+- **Was this helpful?:** a yes or no with a fixed reason, never free text. `python scripts/feedback_report.py` prints the totals without personal data.
+- **Print or save as PDF:** a plain one-page summary of the plan, the weeks and the estimates.
+
+---
+
 ## 🛠️ Tools & Technologies Used
 
 | Tool / Technology | Category | Purpose in Project |
