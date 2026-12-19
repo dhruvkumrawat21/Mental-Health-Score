@@ -21,6 +21,7 @@ from core.planner_config import (
     FIRST_WEEK_LIMITS,
     HABIT_CEILING,
     HABIT_FLOOR,
+    MIN_STEP,
     SEARCH_STEPS,
 )
 from models.db_models import AssessmentRecord
@@ -199,6 +200,9 @@ def find_goal_options(
         if habit not in locked:
             for share in SEARCH_STEPS[habit][1:]:
                 value = _moved(habit, start, share * limits[habit])
+                # A habit already near its safe end leaves a step too small to matter, such as 6 minutes
+                if abs(value - start) < MIN_STEP[habit] - 1e-6:
+                    continue
                 if value not in values:
                     values.append(value)
         choices.append(values)
@@ -265,6 +269,13 @@ def find_goal_options(
         by_value = sorted(tried, key=lambda o: (-(o["estimated_change"] / o["effort"]), o["effort"]))
         easiest = sorted(tried, key=lambda o: (o["effort"], -o["estimated_change"]))
         options = _pick_different([strongest, *by_value[:1], *easiest], 3)
+        # When few habits can change, still offer a clearly easier version of the same ones
+        if len(options) < 3 and all(
+            easiest[0]["effort"] < o["effort"]
+            and o["estimated_change"] - easiest[0]["estimated_change"] >= ABOUT_EQUAL_POINTS
+            for o in options
+        ):
+            options.append(easiest[0])
 
     if result["status"] == "not_reachable":
         result["blocked_by"] = "locked_habits" if _locks_matter(base, target, locked, tighter_limits) else "first_week_limits"
@@ -298,20 +309,20 @@ def describe_result(result: Mapping[str, Any]) -> str:
     """A plain summary in fixed words, used without Gemini and when Gemini fails."""
     target, score, options = result["target_score"], result["current_score"], result["options"]
     if result["status"] == "already_there":
-        return f"Your estimate is already {score}, so you are at {target:g} now. Keep the habits that are working."
+        return f"Your estimate is already {score:.1f}, so you are at {target:g} now. Keep the habits that are working."
     if result["status"] == "nothing_to_change":
         return "Everything is set to stay the same, so there is nothing to try. Free at least one habit."
     if not options:
         return (
             f"Your habits are already in a good range. Small changes in one week would not clearly move "
-            f"your estimate from {score}."
+            f"your estimate from {score:.1f}."
         )
     if result["status"] == "reachable":
         text = f"{target:g} looks possible. Students with days like these tend to have an estimate of {target:g} or more."
     else:
         text = (
-            f"{target:g} is too far for one week. The nearest I found is about {options[0]['estimated_score']}, "
-            f"up from {score}. Start with one week, then we look again."
+            f"{target:g} is too far for one week. The nearest I found is about {options[0]['estimated_score']:.1f}, "
+            f"up from {score:.1f}. Start with one week, then we look again."
         )
         if result["blocked_by"] == "locked_habits":
             text += " Freeing one of the habits you kept would get you there."

@@ -30,6 +30,14 @@ SEARCH_STEPS: Dict[str, Tuple[float, ...]] = {
 HABIT_FLOOR: Dict[str, float] = {"avg_daily_usage_hours": 1.0, "daily_unlocks": 62}
 HABIT_CEILING: Dict[str, float] = {"sleep_hours_per_night": 9.0, "physical_activity_hours": 2.0}
 
+# Smaller steps than these are not worth a task in a plan
+MIN_STEP: Dict[str, float] = {
+    "sleep_hours_per_night": 0.25,
+    "avg_daily_usage_hours": 0.25,
+    "daily_unlocks": 8,
+    "physical_activity_hours": 10 / 60,
+}
+
 # Public-health guidance for adults (guideline SLEEP_01). It outranks the score.
 ADULT_MIN_SLEEP_HOURS = 7.0
 

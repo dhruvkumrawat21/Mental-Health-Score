@@ -355,3 +355,11 @@ def test_button_press_skips_free_text_and_plan_is_removed_with_the_account():
     with SessionLocal() as db:
         assert db.query(Plan).filter(Plan.user_id == uid).count() == 0
         assert db.query(PlanTask).outerjoin(Plan).filter(Plan.id.is_(None)).count() == 0
+
+
+def test_tiny_leftover_steps_are_not_offered():
+    # 1.9 hours of movement is 6 minutes below the safe top value, so it is not a real task
+    nearly = {**BURNOUT, "sleep_hours_per_night": 6.9, "physical_activity_hours": 1.9}
+    result = find_goal_options(nearly, 7)
+    assert "physical_activity_hours" not in {c["habit"] for o in result["options"] for c in o["changes"]}
+    assert len(result["options"]) == 3
