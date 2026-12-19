@@ -263,6 +263,33 @@ Mental-Health-Score-main-dhruv/
 
 ---
 
+### G. Goal Planner & Approval
+
+1. The student picks a target score and the habits to leave alone, in the **Plan** screen or in the Coach chat.
+2. Python tries every safe combination of small first-week changes and returns up to three options. Limits are in `core/planner_config.py`.
+3. If the goal is out of reach, the app says so and shows the nearest result.
+4. The chosen option becomes a draft. The chat pauses with a LangGraph `interrupt()` until the student presses a button.
+5. The AI has no tool that can approve a plan. Every active plan has a saved approval.
+
+The **Plan** screen works without Gemini.
+
+**Two models, two jobs.** The main model gives the displayed score. A second model is used only to compare habit changes, because the main one can move the wrong way. Both were tested on the same 20% split:
+
+| | Main model | Simulation model |
+|---|---|---|
+| R² | 0.860 | 0.793 |
+| Mean error (points) | 0.38 | 0.47 |
+| One more hour of sleep lowers the score | 26.1% of students | 0% |
+| One hour less screen time lowers the score | 26.0% of students | 0% |
+| 25 fewer unlocks lowers the score | 33.1% of students | 0% |
+| 20 more minutes of movement lowers the score | 46.6% of students | 0% |
+
+The simulation model gives up some accuracy to keep its advice sensible. Its results are patterns in survey data, not causes.
+
+Retrain it with `python train_simulation_model.py --output Simulation_Model.pkl`. See a live run with `python scripts/demo_goal.py`.
+
+---
+
 ## 🛠️ Tools & Technologies Used
 
 | Tool / Technology | Category | Purpose in Project |

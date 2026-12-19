@@ -51,3 +51,6 @@ ALLOWED_ORIGINS = [
     for origin in os.getenv("ALLOWED_ORIGINS", _default_origins).split(",")
     if origin.strip() and origin.strip() != "*"
 ]
+
+# Simulation model: used only to compare habit changes, never for the displayed score
+SIMULATION_MODEL_PATH = os.getenv("SIMULATION_MODEL_PATH", str(BASE_DIR / "Simulation_Model.pkl"))

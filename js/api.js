@@ -92,15 +92,50 @@ export function submitPublicPreview(payload) {
   });
 }
 
-export function sendCoachMessage(message, habitOverrides = null, confirmPredict = false) {
+export function sendCoachMessage(message, habitOverrides = null, confirmPredict = false, optionId = null) {
   return requestJson("/api/agent/chat", {
     method: "POST",
     body: JSON.stringify({
       message,
       habit_overrides: habitOverrides,
       confirm_predict: confirmPredict,
+      option_id: optionId,
     }),
   });
+}
+
+export function getLatestDay() {
+  return requestJson("/api/assessments/latest", { method: "GET" });
+}
+
+export function findGoalOptions(target, locked) {
+  return requestJson("/api/goals/options", {
+    method: "POST",
+    body: JSON.stringify({ target_score: target, locked_habits: locked }),
+  });
+}
+
+export function draftPlan(target, locked, optionId) {
+  return requestJson("/api/plans/draft", {
+    method: "POST",
+    body: JSON.stringify({ target_score: target, locked_habits: locked, option_id: optionId }),
+  });
+}
+
+export function getCurrentPlans() {
+  return requestJson("/api/plans/active", { method: "GET" });
+}
+
+// kind: approve, edit or reject
+export function decidePlan(plan, kind, tasks) {
+  return requestJson(`/api/plans/${plan.id}/${kind}`, {
+    method: "POST",
+    body: JSON.stringify({ plan_version: plan.version, ...(kind === "edit" ? { tasks } : {}) }),
+  });
+}
+
+export function pausePlan(planId, pause) {
+  return requestJson(`/api/plans/${planId}/pause`, { method: "POST", body: JSON.stringify({ pause }) });
 }
 
 export function getCoachRun(runId) {

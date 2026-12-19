@@ -3,7 +3,7 @@ import logging
 import threading
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -31,6 +31,20 @@ _ACTIVE_USER_RUNS: Dict[int, int] = {}
 _BUSY_MESSAGE = "Your last message is still finishing. Please try again in a few seconds."
 
 
+def claim_user_slot(user_id: int) -> bool:
+    """Takes the student's only chat slot. Returns False when a message is still being answered."""
+    with _RUN_LOCK:
+        if user_id in _ACTIVE_USER_RUNS:
+            return False
+        _ACTIVE_USER_RUNS[user_id] = 0
+        return True
+
+
+def release_user_slot(user_id: int) -> None:
+    with _RUN_LOCK:
+        _ACTIVE_USER_RUNS.pop(user_id, None)
+
+
 def _is_user_busy(user_id: int) -> bool:
     with _RUN_LOCK:
         return user_id in _ACTIVE_USER_RUNS
@@ -54,6 +68,12 @@ class AgentChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
     habit_overrides: Optional[Dict[str, Any]] = None
     confirm_predict: bool = False
+    option_id: Optional[Literal["A", "B", "C"]] = None
+
+
+# Button presses use these fixed words. The student's free text never reaches this path unchecked.
+_CONFIRM_TEXT = "These details are right. Please estimate my day."
+_OPTION_TEXT = {"A": "I'll take the first one.", "B": "I'll take the second one.", "C": "I'll take the third one."}
 
 
 def _execute_run_in_background(
@@ -64,6 +84,7 @@ def _execute_run_in_background(
     message: str,
     habit_overrides: Optional[Dict[str, Any]],
     confirm_predict: bool,
+    option_id: Optional[str] = None,
 ) -> None:
     try:
         with SessionLocal() as db:
@@ -76,6 +97,7 @@ def _execute_run_in_background(
                     user_message=message,
                     habit_overrides=habit_overrides,
                     confirm_predict=confirm_predict,
+                    option_id=option_id,
                     on_result_ready=lambda res: _store_run_result(run_id, res),
                 )
             except Exception:
@@ -119,8 +141,16 @@ def chat_with_agent(
         )
 
     # 1. Safety gate runs BEFORE any checkpoint, run row, or LLM agent call
-    safety = run_safety_gate(payload.message)
-    if safety.verdict in ("risk", "unsure", "unchecked"):
+    #    A button press carries no free text: its words are replaced by fixed ones, so there is nothing to check
+    if payload.confirm_predict:
+        message = _CONFIRM_TEXT
+    elif payload.option_id:
+        message = _OPTION_TEXT[payload.option_id]
+    else:
+        message = payload.message
+    is_button = payload.confirm_predict or payload.option_id is not None
+    safety = None if is_button else run_safety_gate(message)
+    if safety is not None and safety.verdict in ("risk", "unsure", "unchecked"):
         return {
             "run_id": None,
             "status": "safety_stopped",
@@ -153,10 +183,8 @@ def chat_with_agent(
         )
 
     # Claim the student's slot in one step, so two quick clicks cannot both start a run
-    with _RUN_LOCK:
-        if user_id in _ACTIVE_USER_RUNS:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_BUSY_MESSAGE)
-        _ACTIVE_USER_RUNS[user_id] = 0
+    if not claim_user_slot(user_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_BUSY_MESSAGE)
 
     thread_id = f"user-{user_id}"
     try:
@@ -171,8 +199,7 @@ def chat_with_agent(
         db.refresh(run)
         run_id = int(run.id)  # type: ignore[arg-type]
     except Exception:
-        with _RUN_LOCK:
-            _ACTIVE_USER_RUNS.pop(user_id, None)
+        release_user_slot(user_id)
         raise
     with _RUN_LOCK:
         _ACTIVE_USER_RUNS[user_id] = run_id
@@ -182,9 +209,10 @@ def chat_with_agent(
         user_id=user_id,
         thread_id=thread_id,
         run_id=run_id,
-        message=payload.message,
+        message=message,
         habit_overrides=payload.habit_overrides,
         confirm_predict=payload.confirm_predict,
+        option_id=None if payload.confirm_predict else payload.option_id,
     )
 
     return {

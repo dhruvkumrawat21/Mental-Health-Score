@@ -61,6 +61,7 @@ def get_latest_assessment(
         "shap_factors": json.loads(str(record.shap_json)) if record.shap_json else [],
         "sleep_hours": record.sleep_hours_per_night,
         "daily_unlocks": record.daily_unlocks,
+        "habits": {field: getattr(record, field) for field in StudentData.model_fields},
     }
 
 

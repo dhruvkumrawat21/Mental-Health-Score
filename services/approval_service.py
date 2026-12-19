@@ -44,10 +44,10 @@ def decide_plan(
         raise ValueError(f"Plan in status '{plan.status}' cannot be decided.")
 
     if decision in ("approved", "edited"):
-        # Supersede any currently active plan for this student before activating the new one
+        # Supersede any currently active or paused plan for this student before activating the new one
         current_active = (
             db.query(Plan)
-            .filter(Plan.user_id == user_id, Plan.status == "active", Plan.id != plan.id)
+            .filter(Plan.user_id == user_id, Plan.status.in_(["active", "paused"]), Plan.id != plan.id)
             .all()
         )
         for active_plan in current_active:

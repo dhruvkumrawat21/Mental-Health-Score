@@ -2,6 +2,7 @@ import { submitPublicPreview, submitSavedAssessment } from "/js/api.js";
 import { initAuthController } from "/js/auth.js";
 import { initCoachScreen } from "/js/coach.js";
 import { countTo, renderResult } from "/js/results.js";
+import { initPlanScreen } from "/js/plan.js";
 import { createScene } from "/js/scene.js";
 
 const $ = (id) => document.getElementById(id);
@@ -45,15 +46,17 @@ try { savedTheme = localStorage.getItem("wellness-sky"); } catch { /* default */
 setTheme(savedTheme === "light" ? "light" : "dark");
 
 const scene = createScene($("sky"), $("ring"));
-let coach;
+let coach, plan;
+let dayView = "build"; // the My day screen to come back to
 const auth = initAuthController((session) => {
   paintSaveNote(session);
   coach?.sessionChanged(session);
+  plan?.sessionChanged(session);
 });
+plan = initPlanScreen({ auth, scene, show: openView, currentView: () => document.body.dataset.view });
 coach = initCoachScreen({
   auth,
   scene,
-  show: openView,
   currentView: () => document.body.dataset.view,
   formOptions: (id) => ($(id)?.tagName === "SELECT" ? [...$(id).options].map((o) => o.value).filter(Boolean) : null),
 });
@@ -175,7 +178,12 @@ function show(view) {
   $("error-view").hidden = view !== "error";
   $("story").hidden = view !== "result";
   $("coach-view").hidden = view !== "coach";
-  $("nav-coach-btn").textContent = view === "coach" ? "My day" : "Coach";
+  $("plan-view").hidden = view !== "plan";
+  const tab = view === "coach" || view === "plan" ? view : "day";
+  if (tab === "day" && view !== "loading") dayView = view === "result" ? "result" : "build";
+  document.querySelectorAll("[data-open]").forEach((b) => {
+    if (b.dataset.open === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
   scene.refresh();
 }
 
@@ -183,7 +191,9 @@ function show(view) {
 function openView(view) {
   show(view);
   window.scrollTo({ top: 0 });
-  if (view === "coach") return;
+  if (view === "coach") return coach.open();
+  if (view === "plan") return plan.open();
+  scored = view === "result";
   paintDay();
   if (view === "result" && shown) {
     scene.setScore(shown.score);
@@ -193,6 +203,11 @@ function openView(view) {
     scene.setScore(null);
   }
 }
+
+document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => {
+  if (document.body.dataset.view === "loading" || b.hasAttribute("aria-current")) return;
+  openView(b.dataset.open === "day" ? dayView : b.dataset.open);
+}));
 
 const seen = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-seen"); seen.unobserve(e.target); }

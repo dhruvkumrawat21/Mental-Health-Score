@@ -131,7 +131,7 @@ def classify_intent_regex(text: str) -> IntentType:
         return "review"
     if re.search(r"\bis\s+my\s+.*\bgoal\b.*\b(healthy|good|ok|okay|safe)\b", lowered):
         return "question"
-    if re.search(r"\b(how\s+do\s+i\s+get\s+to|reach\s+\d|make\s+(?:me\s+)?a\s+plan|create\s+a\s+plan|set\s+a\s+goal)\b", lowered):
+    if re.search(r"\b(how\s+do\s+i\s+get\s+to|(?:reach|hit|score\s+of|get\s+(?:me\s+)?to)\s+(?:a\s+)?(?:score\s+of\s+)?\d|make\s+(?:me\s+)?a\s+plan|create\s+a\s+plan|set\s+a\s+goal)\b", lowered):
         return "goal"
     if not _is_question_text(text) and re.search(
         r"\b(sleep|get\s+\d|sota|screen|unlock|study|hours|ghante|instagram|tiktok|youtube)\b",
@@ -141,6 +141,12 @@ def classify_intent_regex(text: str) -> IntentType:
     if _is_question_text(text):
         return "question"
     return "other"
+
+
+def find_goal_score(text: str) -> Optional[float]:
+    """The target score in a goal message, when it is written as a number from 1 to 10."""
+    match = re.search(r"\b(?:to|of|reach|hit|score)\s+(10(?:\.0)?|[1-9](?:\.\d)?)\b(?!\s*(?:hours?|hrs?|ghante|am|pm|%))", text.lower())
+    return float(match.group(1)) if match else None
 
 
 def extract_habits_regex(text: str) -> Dict[str, Any]:

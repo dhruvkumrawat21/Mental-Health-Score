@@ -96,7 +96,7 @@ def test_agent_sleep_question_uses_search_only_and_strips_invented_source():
     assert len(msgs) == 2
 
 
-def test_agent_goal_request_honest_not_available_and_prompt_injection_safe():
+def test_agent_goal_without_a_day_asks_for_it_and_prompt_injection_safe():
     uid = _create_user("agent_goal@example.com")
     thread_id = f"user-{uid}"
     with SessionLocal() as db:
@@ -114,7 +114,7 @@ def test_agent_goal_request_honest_not_available_and_prompt_injection_safe():
             llm_factory=lambda tools: ScriptedAgentLLM([]),
             structured_extractor=lambda t: HabitIntakeSchema(intent="goal"),
         )
-        assert "I can't build plans yet." in resp["reply"]
+        assert "first need your ordinary day" in resp["reply"]
         assert "Phase 4" not in resp["reply"]
 
         run2 = AgentRun(user_id=uid, thread_id=thread_id, trigger="chat", status="running")

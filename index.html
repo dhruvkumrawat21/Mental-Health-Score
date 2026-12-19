@@ -19,8 +19,12 @@
       <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M16 3a13 13 0 0 1 11.3 19.5" fill="none" stroke="var(--study)" stroke-width="3" stroke-linecap="round"/><path d="M9 27a13 13 0 0 1-5.7-13.500" fill="none" stroke="var(--sleep)" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="16" r="5.500" fill="var(--sun)"/></svg>
       <span>Mental Health AI Signal</span>
     </a>
+    <nav class="views" aria-label="Main">
+      <button type="button" data-open="day" aria-current="page">My day</button>
+      <button type="button" data-open="coach">Coach</button>
+      <button type="button" data-open="plan">Plan</button>
+    </nav>
     <div class="topbar-actions">
-      <button type="button" class="btn-ghost" id="nav-coach-btn">Coach</button>
       <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to daylight">
         <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.500"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
         <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.800A9 9 0 1 1 11.200 3 7 7 0 0 0 21 12.800z"/></svg>
@@ -206,8 +210,8 @@
               <div class="coach-hello" id="coach-hello">
                 <p>Ask about your habits, or just describe an ordinary day and I'll work out your estimate.</p>
                 <button type="button" class="ask" data-ask>Why is my score low?</button>
+                <button type="button" class="ask" data-ask>How do I get to 7?</button>
                 <button type="button" class="ask" data-ask>Am I doing better?</button>
-                <button type="button" class="ask" data-ask>Why does sleep matter?</button>
                 <button type="button" class="ask" data-ask>I sleep about 5 hours and I'm always on Instagram</button>
               </div>
             </div>
@@ -219,6 +223,12 @@
             </form>
           </div>
           <p class="coach-foot">The coach uses Gemini and can be wrong. It does not give medical advice.</p>
+        </div>
+
+        <div class="plan-view" id="plan-view" hidden>
+          <h1 id="plan-title">Plan your week</h1>
+          <div class="plan-body" id="plan-body"></div>
+          <p class="coach-foot">Estimates are patterns from a student survey, not promises or medical advice.</p>
         </div>
 
         <div class="error-view" id="error-view" hidden role="alert">

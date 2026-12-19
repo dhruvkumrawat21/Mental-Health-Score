@@ -1,4 +1,5 @@
 // The Coach: a conversation on the left, the same living ring on the right.
+import { optionCards, planCard, showDay } from "/js/plan.js";
 import { cancelCoachRun, clearCoachThread, getCoachRun, getCoachThread, sendCoachMessage, submitSavedAssessment } from "/js/api.js";
 
 const $ = (id) => document.getElementById(id);
@@ -36,7 +37,7 @@ const HABITS = [
   ["most_used_platform", "App you use most"],
   ["purpose_of_use", "Mostly for"],
 ];
-const CITE = /\[?\b((?:SLEEP|SCREEN|SOCIAL|PHYS|STRESS|STUDY|RESILIENCE|SUPPORT)_\d{2})\b\]?/g;
+const CITE = /[[(]*(?:sources?:\s*)?\b((?:SLEEP|SCREEN|SOCIAL|PHYS|STRESS|STUDY|RESILIENCE|SUPPORT)_\d{2})\b[\])]*/gi;
 const CALLS = [["14416", "Tele-MANAS 14416"], ["18008914416", "Tele-MANAS 1-800-891-4416"], ["112", "Emergency 112"]];
 
 // Small, safe text formatter: paragraphs, bullets, bold and numbered sources. Never uses innerHTML.
@@ -82,9 +83,9 @@ function prose(text, refs) {
 }
 const isWebUrl = (u) => /^https?:\/\//.test(u || "");
 
-export function initCoachScreen({ auth, scene, show, currentView, formOptions, onSaved }) {
+export function initCoachScreen({ auth, scene, currentView, formOptions, onSaved }) {
   const log = $("coach-log"), input = $("coach-input"), sendBtn = $("coach-send-btn"), stopBtn = $("coach-stop-btn");
-  let habits = {}, runId = 0, stopped = false, back = "build", loadedFor = null, card = null;
+  let habits = {}, runId = 0, stopped = false, loadedFor = null, card = null;
 
   const toEnd = () => { log.scrollTop = log.scrollHeight; };
   // Show a new answer from its first line, not its last
@@ -236,7 +237,7 @@ export function initCoachScreen({ auth, scene, show, currentView, formOptions, o
     document.querySelectorAll("[data-ask]").forEach((b) => { b.disabled = on; });
   }
 
-  async function send(text, confirm = false) {
+  async function send(text, confirm = false, option = null) {
     if (!auth.getState().user) return paintAccess();
     if (!auth.getState().aiConsentActive && !(await auth.promptForAiConsent())) return;
     if (!stopBtn.hidden) return;
@@ -254,7 +255,7 @@ export function initCoachScreen({ auth, scene, show, currentView, formOptions, o
       let res;
       for (let tries = 0; !res; tries++) {
         try {
-          res = await sendCoachMessage(text, Object.keys(habits).length ? habits : null, confirm);
+          res = await sendCoachMessage(text, Object.keys(habits).length ? habits : null, confirm, option);
         } catch (err) {
           // A stopped message may still be finishing on the server
           if (err.status !== 409 || tries > 3 || stopped) throw err;
@@ -290,11 +291,23 @@ export function initCoachScreen({ auth, scene, show, currentView, formOptions, o
       paintRing();
       answer(out.reply, out.sources || [], run.steps || []);
       startAt(question);
+      if (out.goal?.options?.length) {
+        put(optionCards(out.goal, { scene, onPick: (id) => send(`I'll take the ${{ A: "first", B: "second", C: "third" }[id]} one.`, false, id) }));
+        startAt(question);
+      }
+      if (out.plan) {
+        const box = put(planCard(out.plan, {
+          onDecided: (plan, message) => { box.remove(); answer(message); if (plan.status === "active") put(planCard(plan, {})); },
+        }));
+        showDay(scene, out.plan.habits, out.plan.estimated_score, "if this became your day");
+        startAt(question);
+      }
       if (out.prediction?.predicted_score != null) {
         scene.setScore(out.prediction.predicted_score);
         $("ring-number").textContent = Number(out.prediction.predicted_score).toFixed(1);
         $("ring-caption").textContent = "out of 10";
         savePrompt();
+        if (out.next_question) put(button("ask", out.next_question));
       } else if (out.intent === "assessment") {
         habitCard();
       }
@@ -336,24 +349,26 @@ export function initCoachScreen({ auth, scene, show, currentView, formOptions, o
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("coach-form").requestSubmit(); } });
   $("coach-form").addEventListener("submit", (e) => { e.preventDefault(); const t = input.value.trim(); if (t) send(t); });
   stopBtn.addEventListener("click", () => { stopped = true; stopBtn.disabled = true; });
+  function button(cls, text) {
+    const b = el("button", cls, text);
+    b.type = "button";
+    b.addEventListener("click", () => { b.remove(); send(text); });
+    return b;
+  }
   document.querySelectorAll("[data-ask]").forEach((b) => b.addEventListener("click", () => send(b.textContent)));
   $("coach-signin-btn").addEventListener("click", () => $("open-auth-btn").click());
   $("coach-clear-btn").addEventListener("click", async () => {
     if (!stopBtn.hidden) return;
     try { await clearCoachThread(); empty(); scene.setScore(null); paintRing(); } catch (err) { problem(`The chat was not cleared. ${err.message}`); }
   });
-  $("nav-coach-btn").addEventListener("click", () => {
-    if (currentView() === "coach") return show(back);
-    if (currentView() === "loading") return;
-    back = currentView() === "error" ? "build" : currentView();
-    show("coach");
-    scene.setScore(null);
-    paintAccess();
-    paintRing();
-    load().then(toEnd);
-  });
 
   return {
+    open() {
+      scene.setScore(null);
+      paintAccess();
+      paintRing();
+      load().then(toEnd);
+    },
     sessionChanged({ user }) {
       if (loadedFor && loadedFor !== user?.id) { loadedFor = null; empty(); }
       paintAccess();
