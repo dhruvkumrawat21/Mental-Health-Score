@@ -39,7 +39,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Student Wellness Behavioral Risk Intelligence Platform",
+    title="Sathi AI",
     description="Predictive ML, Explainable AI (SHAP), and Grounded RAG Wellness Advisor.",
     version="2.0.0",
     lifespan=lifespan,

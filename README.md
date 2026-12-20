@@ -1,6 +1,6 @@
-# Mental Health AI Signal
+# Sathi AI
 
-**An AI coach that helps students turn a wellness estimate into a small weekly plan, and then follows up on it.**
+**Student Mental Health Score Predictor with AI Wellness Coach.** An AI coach that helps students turn a wellness estimate into a small weekly plan, and then follows up on it.
 
 [Live app](https://shap-rag-wellness-ai.onrender.com/) · [API docs](https://shap-rag-wellness-ai.onrender.com/docs)
 

@@ -10,7 +10,7 @@ function doPost(e) {
   try {
     const mail = JSON.parse(e.postData.contents);
     if (SECRET.length >= 20 && mail.secret === SECRET) {
-      MailApp.sendEmail({ to: mail.to, subject: mail.subject, body: mail.text, name: "Mental Health AI Signal" });
+      MailApp.sendEmail({ to: mail.to, subject: mail.subject, body: mail.text, name: "Sathi AI" });
       out = { ok: true, id: Utilities.getUuid() };
     } else {
       out.error = "wrong secret";
