@@ -186,6 +186,10 @@ export function setReminders(changes) {
   return requestJson("/api/reminders/preferences", { method: "PUT", body: JSON.stringify(changes) });
 }
 
+export function sendTestEmail() {
+  return requestJson("/api/reminders/test-email", { method: "POST" });
+}
+
 export function setReminderConsent(granted) {
   return requestJson("/api/me/consents", {
     method: "PUT",

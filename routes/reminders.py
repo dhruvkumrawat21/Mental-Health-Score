@@ -1,5 +1,6 @@
 """Email reminder preferences and signed one-click unsubscribe endpoints."""
 
+import logging
 from datetime import date
 from typing import Any, Dict, Optional
 
@@ -9,14 +10,19 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.security import get_current_user, verify_same_origin
+from core.security import get_current_user, limiter, verify_same_origin
 from models.db_models import User
 from services.email_service import (
+    EmailDeliveryError,
+    EmailTimeoutError,
     get_or_create_preferences,
     preferences_to_dict,
+    send_test_email,
     unsubscribe_with_token,
     update_email_preferences,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Email Reminders"])
 
@@ -65,6 +71,26 @@ def put_reminder_preferences(
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     return preferences_to_dict(pref)
+
+
+@router.post("/api/reminders/test-email")
+@limiter.limit("3/hour")
+def post_test_email(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _: None = Depends(verify_same_origin),
+) -> Dict[str, Any]:
+    if not get_or_create_preferences(db, _user_id(user)).enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Turn on email updates first.")
+    try:
+        send_test_email(_user_id(user), str(user.email))
+    except (EmailDeliveryError, EmailTimeoutError) as exc:
+        logger.warning("Test email failed: %s", exc)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "The test email could not be sent. Please try again later."
+        ) from exc
+    return {"status": "sent"}
 
 
 @router.get("/api/reminders/unsubscribe", response_class=HTMLResponse)

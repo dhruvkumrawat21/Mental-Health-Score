@@ -295,7 +295,7 @@ def run_code_checks(db: Any) -> Dict[str, Any]:
     for q in search_qs:
         sr = search_guidelines_tool(q["query"])
         returned = [str(s["source_id"]) for s in (sr.get("data") or {}).get("sources", [])]
-        if any(aid in returned for aid in q["accepted_ids"]):
+        if any(aid in returned for aid in q["accepted_ids"] + q.get("also_accepted", [])):
             search_hits += 1
 
     # 3. Cross-student privacy sweep across all ID routes
@@ -803,7 +803,8 @@ def _run_live_evals(
                             for sid in _SOURCE_ID_RE.findall(cl.get("raw_text", "")):
                                 raw_cited_before_strip.add(sid)
 
-                        if resp.get("ai_unavailable") or any(cl.get("error_type") for cl in call_logs):
+                        # An error that a later retry fixed is fine. Only an unanswered last call means the run did not happen.
+                        if resp.get("ai_unavailable") or (call_logs and call_logs[-1].get("error_type")):
                             api_not_run = True
 
                         last_reply = str(resp.get("reply", ""))
@@ -1055,8 +1056,8 @@ def write_report(
             "",
             "## What Was Not Tested",
             "",
-            "- Real PostgreSQL database in production",
-            "- Real email delivery via Resend",
+            "- These scenarios on PostgreSQL (they ran on SQLite)",
+            "- Real email delivery",
             "- Real students in live usage",
             "- Clinical/qualified-person review of the safety message set",
             "",

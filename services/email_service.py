@@ -20,6 +20,8 @@ from core.config import (
     APP_BASE_URL,
     EMAIL_FROM,
     EMAIL_PROVIDER,
+    GMAIL_SCRIPT_SECRET,
+    GMAIL_SCRIPT_URL,
     RESEND_API_KEY,
     UNSUBSCRIBE_SECRET,
 )
@@ -127,7 +129,59 @@ class ResendEmailSender:
         return str(msg_id)
 
 
+class GmailScriptSender:
+    """Sends from the owner's Gmail through a Google Apps Script web app. HTTPS only, no domain needed."""
+
+    provider_name = "gmail"
+
+    def __init__(
+        self, url: str = GMAIL_SCRIPT_URL, secret: str = GMAIL_SCRIPT_SECRET, timeout_seconds: float = 25.0
+    ) -> None:
+        self.url = url
+        self.secret = secret
+        self.timeout_seconds = timeout_seconds
+
+    def send(self, *, recipient: str, subject: str, text: str, unsubscribe_url: str) -> str:
+        if not self.url.startswith("https://script.google.com/") or not self.secret:
+            raise EmailDeliveryError("GMAIL_SCRIPT_URL or GMAIL_SCRIPT_SECRET is not configured.")
+        payload = {"secret": self.secret, "to": recipient, "subject": subject, "text": text}
+        try:
+            # Apps Script answers with a redirect to the result
+            with httpx.Client(timeout=self.timeout_seconds, follow_redirects=True) as client:
+                resp = client.post(self.url, json=payload)
+        except httpx.TimeoutException as exc:
+            raise EmailTimeoutError("Email provider timed out.") from exc
+        except httpx.HTTPError as exc:
+            raise EmailDeliveryError(f"Email HTTP error: {type(exc).__name__}") from exc
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise EmailDeliveryError(f"Email provider returned HTTP {resp.status_code} without JSON.") from exc
+        if resp.status_code != 200 or not data.get("ok") or not data.get("id"):
+            raise EmailDeliveryError(f"Gmail script did not send: {str(data.get('error', 'unknown'))[:60]}")
+        return str(data["id"])
+
+
+def send_test_email(user_id: int, recipient: str, sender: Optional[EmailSender] = None) -> None:
+    """One email to the student's own login address, only when they press the button."""
+    subject, _, unsubscribe_url = build_private_email_content(user_id)
+    active = sender or get_default_email_sender()
+    if active.provider_name == "local":
+        raise EmailDeliveryError("Email is not set up.")
+    active.send(
+        recipient=recipient,
+        subject=subject,
+        text=(
+            "This is the test email you asked for. Reminders from your wellness app will look like this, "
+            f"and never show your score or habits.\n\nTurn off emails: {unsubscribe_url}"
+        ),
+        unsubscribe_url=unsubscribe_url,
+    )
+
+
 def get_default_email_sender() -> EmailSender:
+    if EMAIL_PROVIDER == "gmail":
+        return GmailScriptSender()
     if EMAIL_PROVIDER == "resend":
         return ResendEmailSender()
     return LocalLogEmailSender()

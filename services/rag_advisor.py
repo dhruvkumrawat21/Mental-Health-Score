@@ -10,12 +10,16 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 from core.config import BASE_DIR
 from models.schemas import ActionItem, WellnessActionPlan
+from services.embeddings import embed_question, load_vectors
 from services.llm_client import LLMClient, get_default_llm_client
 from services.thresholds import HIGH_UNLOCKS_THRESHOLD, classify_risk_level
 
 logger = logging.getLogger(__name__)
 
 GUIDELINES_PATH = BASE_DIR / "data" / "wellness_guidelines.json"
+
+MIN_WORD_SIMILARITY = 0.08  # below this, shared words mean nothing
+RANK_FUSION_K = 10
 
 BANNED_MEDICAL_TERMS = (
     "prescribe",
@@ -46,8 +50,8 @@ class RagAdvisorService:
     Pipeline stages:
     1. Document Loader: Loads structured protocols from wellness_guidelines.json.
     2. Text Splitter: Splits protocol text into overlapping chunks with metadata.
-    3. Vector Index: Builds a local TF-IDF cosine-similarity vector store (with
-       optional Gemini embedding support when online) for fast, deterministic search.
+    3. Vector Index: Builds a local TF-IDF cosine-similarity vector store. Free-text questions
+       also use saved Gemini embeddings, so they match by meaning and in Hinglish.
     4. Hybrid Retriever: Combines metadata trigger rules, vector cosine similarity,
        and SHAP feature-impact ranking so the highest-impact risk driver ranks #1.
     5. Context Engineering & Generation: Feeds student profile, SHAP drivers, and
@@ -73,6 +77,7 @@ class RagAdvisorService:
         self.guidelines: List[Dict[str, Any]] = self._load_documents(self.guidelines_path)
         self.chunks: List[Dict[str, Any]] = self._split_into_chunks(self.guidelines)
         self.vectorizer, self.chunk_matrix = self._build_vector_index(self.chunks)
+        self.guideline_vectors = load_vectors(self.guidelines)
 
     @staticmethod
     def _load_documents(path: Path) -> List[Dict[str, Any]]:
@@ -249,50 +254,80 @@ class RagAdvisorService:
         """Returns the Top-K ranked guideline documents."""
         return [item["doc"] for item in self.retrieve_with_scores(student_data, score, shap_contributions, top_k)]
 
+    @staticmethod
+    def _as_source(doc: Dict[str, Any], match_score: float) -> Dict[str, Any]:
+        return {
+            "source_id": str(doc["id"]),
+            "title": doc["title"],
+            "url": doc.get("url", ""),
+            "publisher": doc.get("publisher", doc.get("evidence_source", "")),
+            "passage": doc["guideline_text"],
+            "recommendation": doc["recommendation"],
+            "topic": doc.get("topic", doc.get("category", "")),
+            "match_score": round(match_score, 4),
+        }
+
+    def word_scores(self, query: str) -> Dict[str, float]:
+        """Best TF-IDF similarity of each guideline."""
+        sims = cosine_similarity(self.vectorizer.transform([query]), self.chunk_matrix)[0]
+        best: Dict[str, float] = {}
+        for chunk, sim in zip(self.chunks, sims):
+            doc_id = str(chunk["doc"]["id"])
+            best[doc_id] = max(best.get(doc_id, 0.0), float(sim))
+        return best
+
+    @staticmethod
+    def rank_by_meaning(
+        meaning: Dict[str, float], words: Dict[str, float], *, min_similarity: float, mode: str
+    ) -> List[str]:
+        """Only guidelines close enough in meaning. "hybrid" also rewards shared words (rank fusion)."""
+        close = [d for d, sim in meaning.items() if sim >= min_similarity]
+        by_meaning = sorted(close, key=lambda d: -meaning[d])
+        if mode != "hybrid":
+            return by_meaning
+        by_words = sorted((d for d in close if words.get(d, 0.0) >= MIN_WORD_SIMILARITY), key=lambda d: -words[d])
+        fused = {d: 1.0 / (RANK_FUSION_K + i) for i, d in enumerate(by_meaning)}
+        for i, d in enumerate(by_words):
+            fused[d] += 0.5 / (RANK_FUSION_K + i)
+        return sorted(close, key=lambda d: (-fused[d], -meaning[d]))
+
     def search_by_query(
         self,
         query: str,
         *,
         topic: Optional[str] = None,
         top_k: int = 3,
-        min_sim: float = 0.08,
+        min_sim: float = MIN_WORD_SIMILARITY,
     ) -> List[Dict[str, Any]]:
         """
         Searches guidelines by free-text query and optional topic.
+        Uses meaning (Gemini embeddings) and words together, or words alone when embeddings are not available.
         Returns an empty list when no passage is relevant.
         """
         cleaned = (query or "").strip()
         if not cleaned:
             return []
 
-        query_vec = self.vectorizer.transform([cleaned])
-        sims = cosine_similarity(query_vec, self.chunk_matrix)[0]
+        wanted = topic.strip().lower() if topic else None
+        docs = {
+            str(d["id"]): d
+            for d in self.guidelines
+            if not wanted or wanted in (str(d.get("topic", "")).lower(), str(d.get("category", "")).lower())
+        }
+        words = {d: sim for d, sim in self.word_scores(cleaned).items() if d in docs}
 
-        best_per_doc: Dict[str, Dict[str, Any]] = {}
-        topic_lower = topic.strip().lower() if topic else None
-        for chunk, sim_score in zip(self.chunks, sims):
-            doc = chunk["doc"]
-            if topic_lower and str(doc.get("topic", "")).lower() != topic_lower and str(doc.get("category", "")).lower() != topic_lower:
-                continue
-            sim_val = float(sim_score)
-            if sim_val < min_sim:
-                continue
-            doc_id = str(doc["id"])
-            existing = best_per_doc.get(doc_id)
-            if existing is None or sim_val > existing["match_score"]:
-                best_per_doc[doc_id] = {
-                    "source_id": doc_id,
-                    "title": doc["title"],
-                    "url": doc.get("url", ""),
-                    "publisher": doc.get("publisher", doc.get("evidence_source", "")),
-                    "passage": doc["guideline_text"],
-                    "recommendation": doc["recommendation"],
-                    "topic": doc.get("topic", doc.get("category", "")),
-                    "match_score": round(sim_val, 4),
-                }
+        vectors = self.guideline_vectors
+        question = embed_question(cleaned) if vectors is not None else None
+        if vectors is not None and question is not None:
+            sims = vectors.matrix @ question
+            meaning = {d: float(sim) for d, sim in zip(vectors.ids, sims, strict=True) if d in docs}
+            ranked = self.rank_by_meaning(
+                meaning, words, min_similarity=vectors.min_similarity, mode=vectors.mode
+            )
+            return [self._as_source(docs[d], meaning[d]) for d in ranked[:top_k]]
 
-        ranked = sorted(best_per_doc.values(), key=lambda x: x["match_score"], reverse=True)
-        return ranked[:top_k]
+        ranked = sorted((d for d, sim in words.items() if sim >= min_sim), key=lambda d: -words[d])
+        return [self._as_source(docs[d], words[d]) for d in ranked[:top_k]]
 
     @staticmethod
     def _format_shap_context(shap_contributions: Optional[List[Any]]) -> str:

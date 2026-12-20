@@ -17,6 +17,10 @@ services:
         value: gemini-3.5-flash-lite
       - key: EMAIL_PROVIDER
         value: local
+      - key: GMAIL_SCRIPT_URL
+        sync: false
+      - key: GMAIL_SCRIPT_SECRET
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: GEMINI_API_KEY

@@ -3,6 +3,10 @@ from typing import Any, Callable, List, Optional, Protocol
 from core.config import GEMINI_API_KEY, GEMINI_MODEL
 
 
+# Without a limit one stuck request can keep a student waiting for ten minutes
+REQUEST_TIMEOUT_MS = 15_000
+
+
 class LLMClient(Protocol):
     """Minimal interface for text/JSON generation so tests can swap in a fake client."""
 
@@ -27,8 +31,11 @@ class GeminiLLMClient:
     def _get_client(self) -> Any:
         if self._client is None:
             from google import genai
+            from google.genai import types
 
-            self._client = genai.Client(api_key=self.api_key)
+            self._client = genai.Client(
+                api_key=self.api_key, http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS)
+            )
         return self._client
 
     def generate_text(
