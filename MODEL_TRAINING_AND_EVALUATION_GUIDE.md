@@ -1,17 +1,17 @@
 # ML Model Training, Evaluation & Core Concepts Guide
-**Project:** AI-Driven Student Wellness & Behavioral Risk Intelligence System  
+**Project:** Sathi AI  
 **Dataset:** `Student Social Media And Mental Health Impact.csv` (5,000 records)  
 **Target:** `Mental_Health_Score` (Continuous value from 1.0 to 10.0)
 
 ---
 
-## 1. Executive Summary: What Changes We Made & Why
+## 1. Summary: What Changed and Why
 
-In your original notebook, the default model achieved high numbers on paper, but had a hidden vulnerability:
+The default model in the original notebook had high scores but was overfitting:
 
 ```text
 ========================================================================================
-METRIC COMPARISON (Evaluated directly on your dataset)
+METRIC COMPARISON (Evaluated directly on the dataset)
 ========================================================================================
 Metric                       Default Model (Old)     Regularized Model (New)     Status
 ----------------------------------------------------------------------------------------
@@ -136,9 +136,7 @@ print("\n[SUCCESS] Saved updated regularized model to Mental_Health_Model.pkl")
 
 ---
 
-## 3. Core Topics You Must Know in Detail (Interview Syllabus)
-
-Here are the concepts an interviewer will test you on. Study these exact definitions and explanations:
+## 3. Core Concepts Behind the Model
 
 ---
 
@@ -248,16 +246,3 @@ Here are the concepts an interviewer will test you on. Study these exact definit
 #### 3. Ordinal vs. Nominal Encoding
 * `Stress_Level` (`Low < Medium < High < Very High`) has an inherent order $\rightarrow$ encoded with `OrdinalEncoder`.
 * `Country` and `Platform` have no natural order $\rightarrow$ encoded with `OneHotEncoder`.
-
----
-
-## 4. Quick Interview Q&A Cheatsheet
-
-**Q: Why didn't you keep your 89% default model? Why regularize to 86%?**  
-> *"The default model had an unconstrained tree depth that scored 98.3% on training data, indicating memorization. By introducing `max_depth=12` and `min_samples_leaf=3`, I regularized the model, reduced the train-test gap from 9.3% to 6.5%, and validated a stable 85.2% ± 1.5% across 5-fold cross-validation. In production, generalization matters more than inflated test scores."*
-
-**Q: What does your MAE of 0.38 mean for the end user?**  
-> *"Our mental health score ranges from 1 to 10. An MAE of 0.38 means our predictions have an average deviation of less than 0.4 points—a 3.8% error margin. For student wellness screening, that provides high clinical reliability."*
-
-**Q: How did you ensure your data preprocessing didn't leak test information?**  
-> *"I encapsulated all transformers (StandardScaler, log1p, OrdinalEncoder, OneHotEncoder) inside a Scikit-Learn `ColumnTransformer` within an end-to-end `Pipeline`. All scaling and encoding parameters were fitted strictly on the training partition and applied statelessly to the test partition."*
